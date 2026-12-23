@@ -1,0 +1,389 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bot,
+  Check,
+  CircleHelp,
+  CodeXml,
+  Copy,
+  Inbox,
+  KeyRound,
+  LogOut,
+  Mail,
+  Plus,
+  RefreshCw,
+  ScrollText,
+  ShieldCheck,
+} from "lucide-react";
+import { ConsoleApi, describe, stamp } from "./api";
+import { Connect, Modal, NewItem } from "./forms";
+import { InboxView } from "./inbox";
+import type { Agent, Mailbox, Entry } from "../../packages/core/contracts";
+import "./style.css";
+
+const pages = {
+  boxes: { label: "邮箱", icon: Inbox },
+  agents: { label: "Agent", icon: Bot },
+  events: { label: "访问记录", icon: ScrollText },
+  connect: { label: "接入指南", icon: CodeXml },
+};
+type Page = keyof typeof pages;
+function Brand() {
+  return (
+    <div className="brand">
+      <span>
+        <Mail />
+      </span>
+      Agent Mailroom
+    </div>
+  );
+}
+function Login({ enter }: { enter: (api: ConsoleApi) => void }) {
+  const [busy, wait] = useState(false);
+  const [error, fail] = useState("");
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    wait(true);
+    const api = new ConsoleApi(
+      location.origin,
+      String(new FormData(e.currentTarget).get("token")).trim(),
+    );
+    try {
+      if ((await api.me()).scope !== "admin")
+        fail("请使用管理员令牌登录控制台");
+      else enter(api);
+    } catch (err) {
+      fail(describe(err));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <main className="login">
+      <form className="card stack" onSubmit={submit}>
+        <Brand />
+        <h1>登录管理控制台</h1>
+        <label>
+          管理员令牌
+          <input
+            autoFocus
+            type="password"
+            name="token"
+            placeholder="ADMIN_TOKEN"
+            required
+            autoComplete="current-password"
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button disabled={busy} className="primary">
+          {busy ? "正在验证…" : "进入控制台"}
+          <ArrowRight />
+        </button>
+        <details>
+          <summary>
+            <CircleHelp />
+            在哪找到令牌？
+          </summary>
+          <p>
+            本地启动时，终端会打印令牌文件位置。命令行云部署请查看
+            .mailroom/production.secrets.json。按钮部署请使用配置时填写的
+            ADMIN_TOKEN。
+          </p>
+        </details>
+      </form>
+    </main>
+  );
+}
+
+function Boxes({
+  boxes,
+  open,
+}: {
+  boxes: Mailbox[];
+  open: (b: Mailbox) => void;
+}) {
+  const [copied, set] = useState("");
+  return (
+    <div className="panel">
+      {boxes.map((b) => (
+        <div key={b.address} className="record box">
+          <button className="identity" onClick={() => open(b)}>
+            <span className="glyph">
+              <Inbox />
+            </span>
+            <span>
+              <b>{b.label}</b>
+              <small>{b.address}</small>
+            </span>
+          </button>
+          <span className="count">{b.count} 封</span>
+          <time>{b.latest ? stamp(b.latest) : "暂无来信"}</time>
+          <button
+            title="复制邮箱地址"
+            onClick={() =>
+              navigator.clipboard
+                .writeText(b.address)
+                .then(() => set(b.address))
+                .catch(() => set("failed"))
+            }
+          >
+            {copied === b.address ? <Check /> : <Copy />}
+          </button>
+          <button onClick={() => open(b)} title="查看邮件">
+            <ArrowUpRight />
+          </button>
+        </div>
+      ))}
+      {copied === "failed" && <p role="alert">请直接选中邮箱地址复制</p>}
+    </div>
+  );
+}
+function Agents({
+  agents,
+  revoke,
+}: {
+  agents: Agent[];
+  revoke: (a: Agent) => void;
+}) {
+  return (
+    <div className="panel">
+      {agents.map((a) => {
+        const inactive = a.revoked
+          ? "已撤销"
+          : a.expires <= Date.now()
+            ? "已过期"
+            : "";
+        return (
+          <div key={a.id} className="record agent">
+            <span className="identity">
+              <span className="glyph">
+                <Bot />
+              </span>
+              <span>
+                <b>{a.name}</b>
+                <small>{a.mailboxes.join(" · ")}</small>
+              </span>
+            </span>
+            <span className="count">
+              {a.scope === "headers" ? "仅邮件头" : "可读正文"}
+            </span>
+            <time title={new Date(a.expires).toLocaleString()}>
+              {inactive || stamp(a.expires) + " 到期"}
+            </time>
+            <button
+              className="danger"
+              disabled={!!inactive}
+              onClick={() => revoke(a)}
+            >
+              撤销
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function Events({ events, agents }: { events: Entry[]; agents: Agent[] }) {
+  const names = new Map(agents.map((a) => [a.id, a.name]));
+  return (
+    <div className="panel">
+      {events.map((e, i) => (
+        <div className="record event" key={i}>
+          <time>{stamp(e.at)}</time>
+          <strong title={e.actor}>{names.get(e.actor) ?? e.actor}</strong>
+          <code>{e.action}</code>
+          <span title={e.target ?? undefined}>
+            {e.mailbox ?? names.get(e.target ?? "") ?? "—"}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
+  const [tab, change] = useState<Page>("boxes");
+  const [box, open] = useState<Mailbox>();
+  const [data, set] = useState<{
+    boxes: Mailbox[];
+    agents: Agent[];
+    events: Entry[];
+  }>();
+  const [tick, refresh] = useState(0);
+  const [modal, show] = useState<"boxes" | "agents" | Agent>();
+  const [error, fail] = useState("");
+  const reload = () => refresh((t) => t + 1);
+  useEffect(() => {
+    let active = true;
+    Promise.all([api.mailboxes(), api.agents(), api.events()])
+      .then(([boxes, agents, events]) => {
+        if (active) {
+          set({ boxes, agents, events });
+          fail("");
+        }
+      })
+      .catch((e) => {
+        if (active) fail(describe(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, tick]);
+  const counts = {
+    boxes: data?.boxes.length,
+    agents: data?.agents.length,
+    events: data?.events.length,
+    connect: undefined,
+  };
+  const create = tab === "agents" && data?.boxes.length ? "agents" : "boxes";
+  const dismiss = () => show(undefined);
+  return (
+    <div className="shell">
+      <aside>
+        <Brand />
+        <div className="section">工作空间</div>
+        <nav>
+          {(Object.keys(pages) as Page[]).map((key) => {
+            const Icon = pages[key].icon;
+            return (
+              <button
+                key={key}
+                aria-current={tab === key ? "page" : undefined}
+                onClick={() => {
+                  change(key);
+                  open(undefined);
+                  reload();
+                }}
+              >
+                <Icon />
+                {pages[key].label}
+                {key === "boxes" || key === "agents" ? (
+                  <small>{counts[key]}</small>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+        <button className="logout" onClick={exit}>
+          <LogOut />
+          退出登录
+        </button>
+      </aside>
+      <main className="workspace">
+        <div className="top">
+          <span>
+            <ShieldCheck />
+            管理员
+          </span>
+          <span className="host">{location.host}</span>
+          <button title="退出登录" onClick={exit}>
+            <LogOut />
+          </button>
+        </div>
+        <section className="content">
+          {box ? (
+            <InboxView
+              api={api}
+              box={box}
+              back={() => {
+                open(undefined);
+                reload();
+              }}
+            />
+          ) : (
+            <>
+              <header className="title">
+                <h1>{pages[tab].label}</h1>
+                {tab !== "connect" && (
+                  <button title="刷新" onClick={reload}>
+                    <RefreshCw />
+                  </button>
+                )}
+                {(tab === "boxes" || tab === "agents") && (
+                  <button className="primary" onClick={() => show(create)}>
+                    <Plus />
+                    新建{create === "boxes" ? "邮箱" : " Agent"}
+                  </button>
+                )}
+              </header>
+              {error && <p role="alert">{error}</p>}
+              {tab === "connect" ? (
+                <div className="panel guide">
+                  <Connect />
+                </div>
+              ) : !data ? (
+                !error && "正在连接…"
+              ) : counts[tab] === 0 ? (
+                <div className="panel empty">
+                  <KeyRound />
+                  <h2>
+                    {tab === "boxes"
+                      ? "创建第一个收件地址"
+                      : tab === "agents"
+                        ? "还没有 Agent"
+                        : "暂无访问记录"}
+                  </h2>
+                  <p>
+                    {tab === "boxes"
+                      ? "先添加域名邮箱，再为 Agent 分配访问权限。"
+                      : tab === "agents"
+                        ? "每个 Agent 使用独立密钥，只能访问获准的邮箱。"
+                        : "最近 100 条操作将在这里显示。"}
+                  </p>
+                </div>
+              ) : tab === "boxes" ? (
+                <Boxes boxes={data.boxes} open={open} />
+              ) : tab === "agents" ? (
+                <Agents agents={data.agents} revoke={show} />
+              ) : (
+                <Events events={data.events} agents={data.agents} />
+              )}
+            </>
+          )}
+        </section>
+      </main>
+      {typeof modal === "string" && (
+        <NewItem
+          boxes={data?.boxes ?? []}
+          agent={modal === "agents"}
+          api={api}
+          close={dismiss}
+          done={reload}
+        />
+      )}
+      {typeof modal === "object" && (
+        <Modal title="撤销访问权限" close={dismiss}>
+          <div className="stack">
+            <p>
+              撤销后，{modal.name} 的密钥将无法再访问邮箱。已有邮件不会删除。
+            </p>
+            <button
+              className="primary danger"
+              onClick={async () => {
+                try {
+                  await api.change("agents/" + modal.id);
+                  reload();
+                } catch (e) {
+                  fail(describe(e));
+                }
+                dismiss();
+              }}
+            >
+              确认撤销
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+function App() {
+  const [api, set] = useState<ConsoleApi>();
+  return api ? (
+    <Console api={api} exit={() => set(undefined)} />
+  ) : (
+    <Login enter={set} />
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

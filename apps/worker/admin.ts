@@ -1,0 +1,119 @@
+import { addressOf, audit, digest, Problem, type Actor } from "./auth";
+import type { Agent } from "../../packages/core/contracts";
+
+function nameOf(value: unknown, max = 60) {
+  if (typeof value !== "string" || !value.trim() || value.length > max)
+    throw new Problem(400, "Invalid name");
+  return value.trim();
+}
+
+async function input(request: Request) {
+  if (!request.headers.get("content-type")?.startsWith("application/json"))
+    throw new Problem(415, "Use application/json");
+  const body = await request.json<Record<string, unknown>>().catch(() => null);
+  if (!body || typeof body !== "object")
+    throw new Problem(400, "Expected a JSON object");
+  return body;
+}
+
+export async function manage(
+  db: D1Database,
+  actor: Actor,
+  request: Request,
+  path: string,
+) {
+  if (actor.scope !== "admin") throw new Problem(403, "Admin access required");
+  const route = request.method + " " + path;
+  if (route === "GET /admin/agents") {
+    const { results } = await db
+      .prepare(
+        `SELECT a.id,a.name,a.scope,a.created,a.expires,a.revoked,
+      json_group_array(g.mailbox) mailboxes FROM agents a JOIN grants g ON g.agent=a.id GROUP BY a.id ORDER BY a.created DESC`,
+      )
+      .all<Omit<Agent, "mailboxes"> & { mailboxes: string }>();
+    return results.map((a) => ({ ...a, mailboxes: JSON.parse(a.mailboxes) }));
+  }
+  if (route === "GET /admin/audit") {
+    return (
+      await db
+        .prepare(
+          "SELECT actor,action,mailbox,target,at FROM audit ORDER BY seq DESC LIMIT 100",
+        )
+        .all()
+    ).results;
+  }
+  if (route === "POST /admin/mailboxes") {
+    const body = await input(request);
+    const address = addressOf(body.address);
+    const label = body.label ? nameOf(body.label) : address.split("@")[0];
+    const created = await db
+      .prepare(
+        "INSERT INTO mailboxes VALUES(?,?,?) ON CONFLICT(address) DO NOTHING RETURNING address",
+      )
+      .bind(address, label, Date.now())
+      .first();
+    if (!created) throw new Problem(409, "Mailbox already exists");
+    await audit(db, actor, "mailbox.create", address).run();
+    return created;
+  }
+  if (route === "POST /admin/agents") {
+    const { name, scope, mailboxes, days } = await input(request);
+    if (!Array.isArray(mailboxes) || !mailboxes.length || mailboxes.length > 32)
+      throw new Problem(400, "Select 1–32 mailboxes");
+    if (scope !== "read" && scope !== "headers")
+      throw new Problem(400, "Invalid scope");
+    if (
+      typeof days !== "number" ||
+      !Number.isInteger(days) ||
+      days < 1 ||
+      days > 365
+    )
+      throw new Problem(400, "Invalid key lifetime");
+    const boxes = Array.from(new Set(mailboxes.map(addressOf)));
+    const known = await db
+      .prepare(
+        "SELECT count(*) n FROM mailboxes WHERE address IN (SELECT value FROM json_each(?))",
+      )
+      .bind(JSON.stringify(boxes))
+      .first<number>("n");
+    if (known !== boxes.length) throw new Problem(400, "Unknown mailbox");
+    const id = crypto.randomUUID();
+    const key =
+      "am_" +
+      crypto.randomUUID().replaceAll("-", "") +
+      crypto.randomUUID().replaceAll("-", "");
+    const now = Date.now();
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO agents(id,name,key_hash,scope,created,expires) VALUES(?,?,?,?,?,?)",
+        )
+        .bind(
+          id,
+          nameOf(name),
+          await digest(key),
+          scope,
+          now,
+          now + days * 86400000,
+        ),
+      ...boxes.map((box) =>
+        db.prepare("INSERT INTO grants VALUES(?,?)").bind(id, box),
+      ),
+      audit(db, actor, "agent.issue", null, id),
+    ]);
+    return { id, key };
+  }
+  const revoke = path.match(/^\/admin\/agents\/([a-f0-9-]{36})$/);
+  if (request.method === "DELETE" && revoke) {
+    const changed = await db
+      .prepare(
+        "UPDATE agents SET revoked=? WHERE id=? AND revoked IS NULL RETURNING id",
+      )
+      .bind(Date.now(), revoke[1])
+      .first();
+    if (!changed) throw new Problem(404, "Active agent not found");
+    await audit(db, actor, "agent.revoke", null, revoke[1]).run();
+    return { revoked: true };
+  }
+  throw new Problem(404, "Unknown admin operation");
+}

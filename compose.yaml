@@ -1,0 +1,14 @@
+services:
+  mailroom:
+    build: .
+    ports:
+      - "127.0.0.1:${MAILROOM_PORT:-8797}:8797"
+    volumes:
+      - inbox:/app/.mailroom
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8797/v1/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+volumes:
+  inbox:

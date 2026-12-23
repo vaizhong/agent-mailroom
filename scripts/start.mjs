@@ -1,0 +1,121 @@
+import "./build.mjs";
+import { createServer } from "node:http";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { resolve } from "node:path";
+import { localRuntime, deliver } from "./runtime.mjs";
+
+const demo = process.argv.includes("--demo");
+const storage = resolve(".mailroom", demo ? "demo" : "local");
+await mkdir(storage, { recursive: true, mode: 0o700 });
+const secret = storage + "/admin-token";
+if (!existsSync(secret))
+  await writeFile(secret, randomBytes(32).toString("hex"), {
+    mode: 0o600,
+    flag: "wx",
+  });
+const { mf, origin, db } = await localRuntime({
+  persist: storage + "/data",
+  token: (await readFile(secret, "utf8")).trim(),
+});
+if (demo) {
+  const seed = [
+    [
+      "support",
+      "Customer support",
+      "Question about delivery",
+      "<h2>Shipping estimate</h2><p>Can the studio ship two sample kits by Friday?</p><p>Thank you,<br>Will</p>",
+      "will@example.test",
+    ],
+    [
+      "finance",
+      "Finance",
+      "December statement",
+      "<h2>Studio plan</h2><p>Thank you for your subscription.</p><ul><li>Plan: Studio</li><li>Seats: 4</li></ul>",
+      "billing@example.test",
+    ],
+    [
+      "support",
+      "Customer support",
+      "Design feedback",
+      "<h2>Workspace notes</h2><p>We love the new <strong>shared inbox</strong>. Is a weekly summary on the roadmap?</p>",
+      "lily@example.test",
+    ],
+  ];
+  for (const [local, label, subject, html, from] of seed) {
+    const box = local + "@example.test";
+    await db
+      .prepare("INSERT OR IGNORE INTO mailboxes VALUES(?,?,?)")
+      .bind(box, label, Date.now())
+      .run();
+    await deliver(origin, box, subject, html, from);
+  }
+}
+const assets = new Map();
+for (const [path, file, type] of [
+  ["/", "index.html", "text/html"],
+  ["/app.js", "app.js", "text/javascript"],
+  ["/app.css", "app.css", "text/css"],
+]) {
+  assets.set(path, { type, content: await readFile("dist/web/" + file) });
+}
+const headers = Object.fromEntries(
+  (await readFile("dist/web/_headers", "utf8"))
+    .trim()
+    .split("\n")
+    .slice(1)
+    .map((line) => {
+      const i = line.indexOf(":");
+      return [line.slice(0, i).trim(), line.slice(i + 1).trim()];
+    }),
+);
+const port = Number(process.env.PORT || 8797);
+const host = process.env.MAILROOM_CONTAINER === "1" ? "0.0.0.0" : "127.0.0.1";
+const app = createServer(async (req, res) => {
+  try {
+    const page = assets.get(req.url);
+    if (page) {
+      res.writeHead(200, {
+        ...headers,
+        "Content-Type": page.type + "; charset=utf-8",
+      });
+      res.end(page.content);
+      return;
+    }
+    const url = new URL(req.url, origin);
+    if (url.origin !== origin || !url.pathname.startsWith("/v1/")) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    const response = await fetch(url, {
+      method: req.method,
+      headers: {
+        authorization: req.headers.authorization || "",
+        "content-type": req.headers["content-type"] || "",
+      },
+      body: req.method === "POST" ? req : undefined,
+      duplex: "half",
+      redirect: "error",
+    });
+    res.writeHead(response.status, {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    });
+    res.end(await response.text());
+  } catch {
+    res.writeHead(500);
+    res.end();
+  }
+});
+app.listen(port, host, () =>
+  console.log(
+    "Agent Mailroom http://127.0.0.1:" + port + "\nAdmin token file: " + secret,
+  ),
+);
+for (const sig of ["SIGINT", "SIGTERM"])
+  process.on(sig, async () => {
+    app.close();
+    await mf.dispose();
+  });

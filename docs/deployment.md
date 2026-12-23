@@ -1,0 +1,35 @@
+# 部署与维护
+
+## 本地安装器
+
+1. 安装 Node.js 22.18+ 与 npm。运行 `node setup.mjs deploy:check` 验证依赖、D1 迁移、前端资源和 Worker 打包。预演仅写本地 `dist/`。可用 `node setup.mjs demo` 测试邮件处理。
+2. 确认 Wrangler 要使用的账号。双击 `deploy-cloudflare.cmd` 或运行 `node setup.mjs deploy`。首次需要在浏览器完成 Cloudflare 授权，选择允许新建 Worker 与 D1 的账号。首次使用 workers.dev 可能需要先在面板开通子域名。
+3. 安装器生成 `agent-mailroom-<随机后缀>` 和同名前缀的 D1。配置保存在 `.mailroom/cloud.json`，令牌保存在 `.mailroom/production.secrets.json`。管理员登录只填 JSON 中的 `ADMIN_TOKEN` 值。两个文件都应私下备份，不能提交。
+4. 打开部署输出中的 Worker 地址。先检查 `/v1/health`，再登录控制台创建一个新邮箱。升级时从原目录重跑同一部署命令并使用同一账号。不要把其他服务的配置复制到本目录。
+
+如果创建 D1 后中断，先核对本地 `cloud.json` 与 Cloudflare 面板中的新数据库。如果配置没有写回，仅在确认新数据库身份后，补回 `d1_databases` 项中的 `binding`（DB）、`database_name` 和 `database_id` 再重跑。请勿使用现有业务库。生产迁移前先备份。参阅 [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/)。
+
+## 接收真实邮件
+
+- 建议使用已启用 Email Routing 的独立测试域名和全新地址。不要为测试更改现用域名的 MX、全收规则或已有转发。若域名已经使用其他邮件服务，请另选独立域名。
+- Cloudflare 面板中进入域名的 Email Routing 路由规则，创建与控制台邮箱地址完全一致的自定义地址，动作选 **Send to a Worker**，目标选刚部署的 Worker。参阅 [Email Workers](https://developers.cloudflare.com/email-routing/email-workers/)。
+- 从外部发送一封无敏感内容的测试邮件，确认控制台能看到，指定 Agent 能搜索，未授权 Agent 无法读取。未知地址会被拒收，服务不自动备份到其他邮箱。
+- 停用时先撤下本次新增的那条地址规则，保留原有规则。撤销 Agent，按自己的保留政策导出数据，再单独处理本项目的 Worker 和 D1。卸载本地源码不会清理云端数据。
+
+## GitHub
+
+公开仓库后，将下列命令的参数换成真实公开地址，把输出的 Markdown 粘贴到仓库 README。按钮需要能访问的 Git 仓库，不能用本地 ZIP 或文件路径。
+
+```sh
+node scripts/deploy-link.mjs https://github.com/OWNER/REPO
+```
+
+按钮会使用 [Cloudflare 部署模板](https://developers.cloudflare.com/workers/platform/deploy-buttons/)。选择全新的 Worker、D1 和项目仓库。保留 `DB` 绑定及自动识别的 `npm run build`、`npm run deploy`。在设置页为 `ADMIN_TOKEN` 填入密码管理器生成的独立 64 位随机十六进制值并保存。不要把它写进 `.dev.vars.example`。
+
+模板的 `wrangler.jsonc` 使用全零数据库 ID 占位。按钮创建新资源并写入真实 ID 后，`npm run deploy` 才会执行远程迁移和部署。按钮部署的更新应通过它创建的仓库完成。本地安装器使用独立配置，运行它会管理另一份实例。
+
+## 运维
+
+- **轮换**。丢失 Agent 密钥时撤销原授权并重新签发。本地安装器部署的管理员密钥在私有 JSON 文件中更新后重跑安装器。按钮部署请在 Worker 的 Secrets 中更新 `ADMIN_TOKEN`。本地 demo 可在停止服务后替换 `.mailroom/demo/admin-token`，再启动。
+- **容量**。V1 没有自动清理任务。邮件与审计会持续增长，正文检索逐条匹配，建议先在小型专用邮箱验证用量与检索性能。根据域名流量设置平台限流、保留期限、备份和告警。
+- **异常**。若健康检查成功但无法登录，核对环境对应的管理员令牌和迁移。若可登录但没有来信，核对实际信封地址、路由目标与邮件大小。不要将个人邮箱、令牌或整个日志贴到公开 Issue。

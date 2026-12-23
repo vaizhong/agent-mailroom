@@ -1,0 +1,2 @@
+# Generate a unique admin token of at least 32 random bytes.
+ADMIN_TOKEN=

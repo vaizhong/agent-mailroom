@@ -1,0 +1,99 @@
+import type {
+  Mailbox,
+  Message,
+  Page,
+  Query,
+  Read,
+  Scope,
+} from "../core/contracts";
+export type * from "../core/contracts";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export class Mailroom {
+  private readonly origin: string;
+  readonly #key: string;
+
+  constructor(endpoint: string, key: string) {
+    const url = new URL(endpoint);
+    if (
+      url.username ||
+      url.password ||
+      url.pathname !== "/" ||
+      url.search ||
+      url.hash ||
+      !(
+        url.protocol === "https:" ||
+        (url.protocol === "http:" &&
+          ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+      )
+    ) {
+      throw new Error("Use an HTTPS origin or HTTP on loopback");
+    }
+    if (!key) throw new Error("Set MAILROOM_KEY");
+    this.origin = url.origin;
+    this.#key = key;
+  }
+
+  async request<T>(
+    path: string,
+    params: object = {},
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return this.send<T>(path, params, signal, {});
+  }
+  protected async send<T>(
+    path: string,
+    params: object,
+    signal: AbortSignal | undefined,
+    init: RequestInit,
+  ): Promise<T> {
+    const url = new URL(this.origin + "/v1/" + path);
+    for (const [name, value] of Object.entries(params)) {
+      if (value !== undefined) url.searchParams.set(name, String(value));
+    }
+    const timeout = AbortSignal.timeout(15000);
+    const res = await fetch(url, {
+      ...init,
+      redirect: "error",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + this.#key,
+      },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (!res.ok)
+      throw new ApiError(
+        res.status,
+        "Mailroom API returned HTTP " + res.status,
+      );
+    return res.json() as Promise<T>;
+  }
+  me(signal?: AbortSignal) {
+    return this.request<{ id: string; scope: Scope | "admin" }>(
+      "me",
+      {},
+      signal,
+    );
+  }
+  mailboxes(signal?: AbortSignal) {
+    return this.request<Mailbox[]>("mailboxes", {}, signal);
+  }
+  list(params: Query, signal?: AbortSignal) {
+    return this.request<Page>("messages", params, signal);
+  }
+  read({ id, ...params }: Read, signal?: AbortSignal) {
+    return this.request<Message>(
+      "messages/" + encodeURIComponent(id),
+      params,
+      signal,
+    );
+  }
+}

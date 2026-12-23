@@ -1,0 +1,112 @@
+import PostalMime from "postal-mime";
+import { Parser } from "htmlparser2";
+
+const breaks = new Set([
+  "div",
+  "li",
+  "tr",
+  "br",
+  "p",
+  "section",
+  "article",
+  "blockquote",
+  "hr",
+]);
+const skip = new Set([
+  "script",
+  "style",
+  "head",
+  "noscript",
+  "title",
+  "iframe",
+  "form",
+  "svg",
+  "template",
+  "object",
+]);
+const marks: Record<string, string> = {
+  b: "**",
+  strong: "**",
+  i: "*",
+  em: "*",
+  code: "`",
+  pre: "\n```\n",
+};
+
+// No DOM, remote fetches, forms or executable HTML. Consumers must still
+// treat every subject, address, link and body as untrusted sender input.
+export function convertHtml(input: string) {
+  const text: string[] = [],
+    md: string[] = [],
+    links: string[] = [];
+  let hidden = 0;
+  const add = (value: string) => {
+    text.push(value);
+    md.push(value);
+  };
+  new Parser({
+    onopentag(tag, attrs) {
+      if (
+        hidden ||
+        skip.has(tag) ||
+        attrs.hidden !== undefined ||
+        /(?:^|;)\s*display:\s*none/i.test(attrs.style ?? "")
+      ) {
+        hidden++;
+        return;
+      }
+      if (/^h[1-6]$/.test(tag)) {
+        add("\n\n");
+        md.push("#".repeat(Number(tag[1])) + " ");
+      }
+      if (breaks.has(tag)) add("\n");
+      if (tag === "li") add("- ");
+      if (tag === "img" && attrs.alt) add(attrs.alt);
+      if (Object.hasOwn(marks, tag)) md.push(marks[tag]);
+      if (tag === "a") {
+        const href = attrs.href?.trim() ?? "";
+        const safe = /^https?:\/\/[^\s<>()]+$/i.test(href) ? href : "";
+        links.push(safe);
+        if (safe) md.push("[");
+      }
+    },
+    ontext(value) {
+      if (!hidden) add(value.replace(/\s+/g, " "));
+    },
+    onclosetag(tag) {
+      if (hidden) {
+        hidden--;
+        return;
+      }
+      if (tag === "a") {
+        const href = links.pop();
+        if (href) {
+          md.push("](" + href + ")");
+          text.push(" [" + href + "]");
+        }
+      }
+      if (Object.hasOwn(marks, tag)) md.push(marks[tag]);
+      if (tag === "td" || tag === "th") add("  ");
+      if (breaks.has(tag) || /^h[1-6]$/.test(tag)) add("\n");
+    },
+  }).end(input);
+  const compact = (parts: string[]) =>
+    parts
+      .join("")
+      .replace(/[ \t]*\n[ \t]*/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  return { text: compact(text), markdown: compact(md) };
+}
+
+export async function parseMail(raw: Uint8Array, envelopeFrom: string) {
+  const mail = await PostalMime.parse(raw, { forceRfc822Attachments: true });
+  const parts = convertHtml(mail.html ?? "");
+  const plain = mail.text?.trim() || parts.text;
+  return {
+    sender: (mail.from?.address || envelopeFrom).slice(0, 320),
+    subject: (mail.subject?.trim() || "(no subject)").slice(0, 500),
+    plain,
+    markdown: parts.markdown || plain,
+  };
+}
