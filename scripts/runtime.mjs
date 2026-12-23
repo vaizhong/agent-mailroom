@@ -6,6 +6,9 @@ import { randomBytes } from "node:crypto";
 // Local runtime uses only generated data and a local D1 emulator.
 export async function localRuntime({
   persist,
+  webhookUrl,
+  webhookSecret,
+  outboundService,
   token = randomBytes(32).toString("hex"),
 } = {}) {
   const mf = new Miniflare({
@@ -16,7 +19,13 @@ export async function localRuntime({
     compatibilityDate: "2026-05-15",
     host: "127.0.0.1",
     port: 0,
-    bindings: { ADMIN_TOKEN: token },
+    bindings: {
+      ADMIN_TOKEN: token,
+      ...(webhookUrl && webhookSecret
+        ? { WEBHOOK_URL: webhookUrl, WEBHOOK_SECRET: webhookSecret }
+        : {}),
+    },
+    outboundService,
     d1Databases: ["DB"],
     d1Persist: persist ?? false,
   });
@@ -62,7 +71,14 @@ export async function deliver(
   html,
   from = "team@example.test",
   visible = to,
+  attachment,
 ) {
+  const htmlPart = [
+    "Content-Type: text/html; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    Buffer.from(html).toString("base64"),
+  ];
   const raw = [
     "From: " + from,
     "To: " + visible,
@@ -71,10 +87,21 @@ export async function deliver(
       Buffer.from(subject).toString("hex") +
       "@example.test>",
     "MIME-Version: 1.0",
-    "Content-Type: text/html; charset=utf-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    Buffer.from(html).toString("base64"),
+    ...(attachment
+      ? [
+          'Content-Type: multipart/mixed; boundary="mailroom-example"',
+          "",
+          "--mailroom-example",
+          ...htmlPart,
+          "--mailroom-example",
+          "Content-Type: text/plain; charset=utf-8",
+          'Content-Disposition: attachment; filename="feedback.txt"',
+          "Content-Transfer-Encoding: base64",
+          "",
+          Buffer.from(attachment).toString("base64"),
+          "--mailroom-example--",
+        ]
+      : htmlPart),
     "",
   ].join("\r\n");
   const response = await fetch(

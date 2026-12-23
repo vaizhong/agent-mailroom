@@ -17,8 +17,23 @@ if (!existsSync(secret))
   });
 const { mf, origin, db } = await localRuntime({
   persist: storage + "/data",
+  ...(!demo
+    ? {
+        webhookUrl: process.env.WEBHOOK_URL,
+        webhookSecret: process.env.WEBHOOK_SECRET,
+      }
+    : {}),
   token: (await readFile(secret, "utf8")).trim(),
 });
+if (!demo && process.env.WEBHOOK_URL && process.env.WEBHOOK_SECRET) {
+  setInterval(
+    () =>
+      fetch(origin + "/cdn-cgi/handler/scheduled").catch(() =>
+        console.error("Local notification retry failed"),
+      ),
+    300000,
+  ).unref();
+}
 if (demo) {
   const seed = [
     [
@@ -50,6 +65,29 @@ if (demo) {
       .bind(box, label, Date.now())
       .run();
     await deliver(origin, box, subject, html, from);
+  }
+  // The extra sample only belongs to the synthetic inbox in demo mode.
+  const sample = "support@example.test";
+  const created = await db
+    .prepare(
+      "INSERT INTO inbound_settings(mailbox,attachments) VALUES(?,1) ON CONFLICT(mailbox) DO NOTHING RETURNING mailbox",
+    )
+    .bind(sample)
+    .first();
+  if (created) {
+    await deliver(
+      origin,
+      sample,
+      "Feedback notes",
+      "<p>Here are the comments from our team.</p>",
+      "team@example.test",
+      sample,
+      "Please add weekly summaries and keyboard shortcuts.",
+    );
+    await db
+      .prepare("UPDATE inbound_settings SET attachments=0 WHERE mailbox=?")
+      .bind(sample)
+      .run();
   }
 }
 const assets = new Map();

@@ -1,4 +1,12 @@
-import { addressOf, audit, digest, Problem, type Actor } from "./auth";
+import { settings } from "./settings";
+import {
+  type Env,
+  addressOf,
+  audit,
+  digest,
+  Problem,
+  type Actor,
+} from "./auth";
 import type { Agent } from "../../packages/core/contracts";
 
 function nameOf(value: unknown, max = 60) {
@@ -17,21 +25,40 @@ async function input(request: Request) {
 }
 
 export async function manage(
-  db: D1Database,
+  env: Env,
   actor: Actor,
   request: Request,
   path: string,
 ) {
   if (actor.scope !== "admin") throw new Problem(403, "Admin access required");
+  const db = env.DB;
   const route = request.method + " " + path;
+  if (route === "GET /admin/inbound")
+    return settings(
+      env,
+      actor,
+      { mailbox: new URL(request.url).searchParams.get("mailbox") },
+      false,
+    );
+  if (route === "POST /admin/inbound")
+    return settings(env, actor, await input(request), true);
   if (route === "GET /admin/agents") {
     const { results } = await db
       .prepare(
-        `SELECT a.id,a.name,a.scope,a.created,a.expires,a.revoked,
+        `SELECT a.id,a.name,a.scope,a.attachments,a.created,a.expires,a.revoked,
       json_group_array(g.mailbox) mailboxes FROM agents a JOIN grants g ON g.agent=a.id GROUP BY a.id ORDER BY a.created DESC`,
       )
-      .all<Omit<Agent, "mailboxes"> & { mailboxes: string }>();
-    return results.map((a) => ({ ...a, mailboxes: JSON.parse(a.mailboxes) }));
+      .all<
+        Omit<Agent, "mailboxes" | "attachments"> & {
+          mailboxes: string;
+          attachments: number;
+        }
+      >();
+    return results.map((a) => ({
+      ...a,
+      attachments: Boolean(a.attachments),
+      mailboxes: JSON.parse(a.mailboxes),
+    }));
   }
   if (route === "GET /admin/audit") {
     return (
@@ -57,7 +84,15 @@ export async function manage(
     return created;
   }
   if (route === "POST /admin/agents") {
-    const { name, scope, mailboxes, days } = await input(request);
+    const {
+      name,
+      scope,
+      mailboxes,
+      days,
+      attachments = false,
+    } = await input(request);
+    if (typeof attachments !== "boolean" || (attachments && scope !== "read"))
+      throw new Problem(400, "Attachment access requires read permission");
     if (!Array.isArray(mailboxes) || !mailboxes.length || mailboxes.length > 32)
       throw new Problem(400, "Select 1–32 mailboxes");
     if (scope !== "read" && scope !== "headers")
@@ -86,7 +121,7 @@ export async function manage(
     await db.batch([
       db
         .prepare(
-          "INSERT INTO agents(id,name,key_hash,scope,created,expires) VALUES(?,?,?,?,?,?)",
+          "INSERT INTO agents(id,name,key_hash,scope,created,expires,attachments) VALUES(?,?,?,?,?,?,?)",
         )
         .bind(
           id,
@@ -95,6 +130,7 @@ export async function manage(
           scope,
           now,
           now + days * 86400000,
+          Number(attachments),
         ),
       ...boxes.map((box) =>
         db.prepare("INSERT INTO grants VALUES(?,?)").bind(id, box),

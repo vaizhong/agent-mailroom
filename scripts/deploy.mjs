@@ -101,6 +101,7 @@ if (preview) {
   )
     throw new Error("Missing generated DB binding");
   db.migrations_dir = "../migrations";
+  bound.triggers = base.triggers;
   writeFileSync(config, JSON.stringify(bound, null, 2));
   if (!existsSync(secrets)) {
     writeFileSync(

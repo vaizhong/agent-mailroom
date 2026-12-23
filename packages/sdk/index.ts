@@ -1,4 +1,5 @@
 import type {
+  FileData,
   Mailbox,
   Message,
   Page,
@@ -7,6 +8,7 @@ import type {
   Scope,
 } from "../core/contracts";
 export type * from "../core/contracts";
+export { verifyWebhook, type ReceivedEvent } from "./webhook";
 
 export class ApiError extends Error {
   constructor(
@@ -77,17 +79,27 @@ export class Mailroom {
     return res.json() as Promise<T>;
   }
   me(signal?: AbortSignal) {
-    return this.request<{ id: string; scope: Scope | "admin" }>(
-      "me",
-      {},
-      signal,
-    );
+    return this.request<{
+      id: string;
+      scope: Scope | "admin";
+      attachments: boolean;
+    }>("me", {}, signal);
   }
   mailboxes(signal?: AbortSignal) {
     return this.request<Mailbox[]>("mailboxes", {}, signal);
   }
   list(params: Query, signal?: AbortSignal) {
     return this.request<Page>("messages", params, signal);
+  }
+  attachment(
+    { id, mailbox, part }: { id: string; mailbox: string; part: number },
+    signal?: AbortSignal,
+  ) {
+    return this.request<FileData>(
+      "messages/" + encodeURIComponent(id) + "/attachments/" + part,
+      { mailbox },
+      signal,
+    );
   }
   read({ id, ...params }: Read, signal?: AbortSignal) {
     return this.request<Message>(

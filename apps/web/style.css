@@ -654,3 +654,47 @@ pre,
     display: none;
   }
 }
+
+.files {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.file {
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  background: #f4f7fb;
+  padding: 10px;
+  height: auto;
+}
+.file span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.file small {
+  color: #54647a;
+}
+.inbound {
+  overflow-wrap: anywhere;
+}
+.inbound p {
+  margin: 4px 0 0;
+}
+.inbound .check {
+  padding-inline: 0;
+}
+.delivery-log {
+  max-height: 165px;
+  overflow: auto;
+  font-size: 12px;
+}
+.delivery-log > div {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.7fr 1fr;
+  gap: 4px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}

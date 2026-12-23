@@ -1,9 +1,10 @@
+import { writeFile } from "node:fs/promises";
 import { Mailroom } from "../sdk/index";
 
-const [command, mailbox, value] = process.argv.slice(2);
+const [command, mailbox, value, part, path] = process.argv.slice(2);
 async function run() {
   if (!command || command === "--help")
-    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | read <mailbox> <id>";
+    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | read <mailbox> <id> | download <mailbox> <id> <part> <path>";
   const api = new Mailroom(
     process.env.MAILROOM_URL ?? "",
     process.env.MAILROOM_KEY ?? "",
@@ -14,6 +15,24 @@ async function run() {
     return api.list({ mailbox, q: value });
   if (command === "read" && mailbox && value)
     return api.read({ mailbox, id: value });
+  if (
+    command === "download" &&
+    mailbox &&
+    value &&
+    path &&
+    /^(?:[1-9]|1[0-6])$/.test(part)
+  ) {
+    const file = await api.attachment({
+      mailbox,
+      id: value,
+      part: Number(part),
+    });
+    await writeFile(path, Buffer.from(file.content, "base64"), {
+      flag: "wx",
+      mode: 0o600,
+    });
+    return { path, size: file.size };
+  }
   throw new Error("Invalid arguments. Use --help.");
 }
 run()

@@ -16,9 +16,11 @@ import {
   RefreshCw,
   ScrollText,
   ShieldCheck,
+  SlidersHorizontal,
 } from "lucide-react";
 import { ConsoleApi, describe, stamp } from "./api";
 import { Connect, Modal, NewItem } from "./forms";
+import { Inbound } from "./inbound";
 import { InboxView } from "./inbox";
 import type { Agent, Mailbox, Entry } from "../../packages/core/contracts";
 import "./style.css";
@@ -99,11 +101,14 @@ function Login({ enter }: { enter: (api: ConsoleApi) => void }) {
 
 function Boxes({
   boxes,
+  api,
   open,
 }: {
   boxes: Mailbox[];
+  api: ConsoleApi;
   open: (b: Mailbox) => void;
 }) {
+  const [settings, configure] = useState<string>();
   const [copied, set] = useState("");
   return (
     <div className="panel">
@@ -131,11 +136,25 @@ function Boxes({
           >
             {copied === b.address ? <Check /> : <Copy />}
           </button>
+          <button
+            onClick={() => configure(b.address)}
+            title="收信设置"
+            aria-label={"收信设置 " + b.address}
+          >
+            <SlidersHorizontal />
+          </button>
           <button onClick={() => open(b)} title="查看邮件">
             <ArrowUpRight />
           </button>
         </div>
       ))}
+      {settings && (
+        <Inbound
+          api={api}
+          mailbox={settings}
+          close={() => configure(undefined)}
+        />
+      )}
       {copied === "failed" && <p role="alert">请直接选中邮箱地址复制</p>}
     </div>
   );
@@ -167,7 +186,11 @@ function Agents({
               </span>
             </span>
             <span className="count">
-              {a.scope === "headers" ? "仅邮件头" : "可读正文"}
+              {a.attachments
+                ? "正文和附件"
+                : a.scope === "headers"
+                  ? "仅邮件头"
+                  : "可读正文"}
             </span>
             <time title={new Date(a.expires).toLocaleString()}>
               {inactive || stamp(a.expires) + " 到期"}
@@ -333,7 +356,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                   </p>
                 </div>
               ) : tab === "boxes" ? (
-                <Boxes boxes={data.boxes} open={open} />
+                <Boxes api={api} boxes={data.boxes} open={open} />
               ) : tab === "agents" ? (
                 <Agents agents={data.agents} revoke={show} />
               ) : (

@@ -123,7 +123,8 @@ export function NewItem({
         const grant = await api.change<{ key: string }>("agents", {
           name: data.get("name"),
           mailboxes: data.getAll("boxes"),
-          scope: data.get("scope"),
+          scope: data.get("scope") === "files" ? "read" : data.get("scope"),
+          attachments: data.get("scope") === "files",
           days: Number(data.get("days")),
         });
         setSecret(grant.key);
@@ -182,6 +183,7 @@ export function NewItem({
                   <select name="scope">
                     <option value="headers">仅邮件头</option>
                     <option value="read">邮件头和正文</option>
+                    <option value="files">正文和附件</option>
                   </select>
                 </label>
                 <label>

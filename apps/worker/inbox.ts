@@ -1,3 +1,4 @@
+import { files, download } from "./attachments";
 import type { Summary, Message, Page } from "../../packages/core/contracts";
 import { addressOf, audit, type Actor, Problem } from "./auth";
 
@@ -73,6 +74,7 @@ async function detail(
   db: D1Database,
   mailbox: string,
   id: string,
+  attachments: boolean,
   params: URLSearchParams,
 ): Promise<Message> {
   const format = params.get("format") ?? "markdown";
@@ -92,6 +94,7 @@ async function detail(
   const { total, ...data } = row;
   return {
     ...data,
+    ...(attachments ? { attachments: await files(db, id) } : {}),
     format,
     untrusted: true,
     nextOffset: offset + limit < total ? offset + limit : null,
@@ -121,30 +124,45 @@ export async function inbox(
       await (actor.scope === "admin" ? query : query.bind(actor.id)).all()
     ).results;
   }
-  const match = path.match(/^\/messages(?:\/([a-f0-9]{64}))?$/);
+  const match = path.match(
+    /^\/messages(?:\/([a-f0-9]{64})(?:\/attachments\/([1-9]\d?))?)?$/,
+  );
   if (!match) throw new Problem(404, "Unknown resource");
   const mailbox = addressOf(params.get("mailbox"));
-  const id = match[1];
+  const id = match[1],
+    part = match[2];
   if (actor.scope !== "admin") {
     const grant = await db
       .prepare("SELECT 1 FROM grants WHERE mailbox=? AND agent=?")
       .bind(mailbox, actor.id)
       .first();
-    if (!grant || (id && actor.scope === "headers")) {
+    if (
+      !grant ||
+      (id && actor.scope === "headers") ||
+      (part && !actor.attachments)
+    ) {
       await audit(db, actor, "access.denied", null).run();
       throw new Problem(403, "Not authorized for this operation");
     }
   }
-  const result = id
-    ? await detail(db, mailbox, id, params)
-    : await list(db, actor, mailbox, params);
-  if (actor.scope !== "admin")
+  const result = part
+    ? await download(db, mailbox, id, Number(part))
+    : id
+      ? await detail(db, mailbox, id, actor.attachments, params)
+      : await list(db, actor, mailbox, params);
+  if (actor.scope !== "admin" || part)
     await audit(
       db,
       actor,
-      id ? "message.read" : params.has("q") ? "message.search" : "message.list",
+      part
+        ? "attachment.read"
+        : id
+          ? "message.read"
+          : params.has("q")
+            ? "message.search"
+            : "message.list",
       mailbox,
-      id,
+      part ? id + "/" + part : id,
     ).run();
   return result;
 }

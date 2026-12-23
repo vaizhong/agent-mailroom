@@ -7,6 +7,7 @@ import {
   Search,
 } from "lucide-react";
 import type { Mailbox, Page, Message } from "../../packages/core/contracts";
+import { Attachments } from "./attachments";
 import { ConsoleApi, describe, stamp } from "./api";
 
 function Reader({
@@ -63,6 +64,14 @@ function Reader({
           <p>
             {message.sender} · {stamp(message.received)}
           </p>
+          {!!message.attachments?.length && (
+            <Attachments
+              api={api}
+              id={id}
+              mailbox={mailbox}
+              files={message.attachments}
+            />
+          )}
           <div className="body">
             {message.content || "没有可显示的文本正文"}
           </div>

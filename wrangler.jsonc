@@ -4,6 +4,14 @@
   "main": "dist/worker.mjs",
   "compatibility_date": "2026-05-15",
   "workers_dev": true,
+  "triggers": { "crons": ["*/5 * * * *"] },
   "assets": { "directory": "./dist/web", "run_worker_first": ["/v1/*"] },
-  "d1_databases": [{ "binding": "DB", "database_name":"agent-mailroom-db", "database_id":"00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }]
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "agent-mailroom-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

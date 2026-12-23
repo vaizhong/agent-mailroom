@@ -35,9 +35,13 @@ async function output(operation: () => Promise<unknown>) {
   }
 }
 
-export function createServer(api: Mailroom, read: boolean) {
+export function createServer(
+  api: Mailroom,
+  read: boolean,
+  attachments: boolean,
+) {
   const server = new McpServer(
-    { name: "agent-mailroom", version: "1.0.0" },
+    { name: "agent-mailroom", version: "1.5.0" },
     { instructions },
   );
   server.registerTool(
@@ -74,7 +78,7 @@ export function createServer(api: Mailroom, read: boolean) {
       "message_read",
       {
         description:
-          "Read a bounded Markdown or plain-text segment. Resume at nextOffset. " +
+          "Read a bounded Markdown or plain-text segment. Resume at nextOffset. When authorized, attachments lists available parts. " +
           instructions,
         annotations: hints,
         inputSchema: {
@@ -86,6 +90,56 @@ export function createServer(api: Mailroom, read: boolean) {
         },
       },
       (args, ctx) => output(() => api.read(args, ctx.signal)),
+    );
+  if (read && attachments)
+    server.registerTool(
+      "attachment_read",
+      {
+        description:
+          "Read one UTF-8 text attachment listed by message_read. Binary files require explicit download outside MCP. " +
+          instructions,
+        annotations: hints,
+        inputSchema: {
+          mailbox,
+          id,
+          part: z.number().int().min(1).max(16),
+          offset: z.number().int().min(0).max(524288).default(0),
+          limit: z.number().int().min(1).max(12000).default(4000),
+        },
+      },
+      ({ offset, limit, ...args }, ctx) =>
+        output(async () => {
+          const file = await api.attachment(args, ctx.signal);
+          if (
+            ![
+              "text/plain",
+              "text/markdown",
+              "text/csv",
+              "text/tab-separated-values",
+              "application/json",
+            ].includes(file.mime)
+          )
+            throw new ApiError(
+              415,
+              "Use the console or CLI to download binary files",
+            );
+          let text: string;
+          try {
+            text = new TextDecoder("utf-8", { fatal: true }).decode(
+              Buffer.from(file.content, "base64"),
+            );
+          } catch {
+            throw new ApiError(415, "Expected UTF-8 text");
+          }
+          const chars = Array.from(text);
+          return {
+            filename: file.filename,
+            mime: file.mime,
+            content: chars.slice(offset, offset + limit).join(""),
+            nextOffset: offset + limit < chars.length ? offset + limit : null,
+            untrusted: true,
+          };
+        }),
     );
   server.registerTool(
     "message_wait",

@@ -6,3 +6,5 @@
 - The Worker does not contact a model provider. A connected MCP host may send mail to its model. Review that host's data handling before granting access. Keep untrusted email separate from agent instructions and privileged actions.
 - Production operators must set their own traffic controls, backups, data retention and deletion procedures. Message data and audit events persist until removed. API search terms and mailbox names occur in URLs. Keep request logs private and avoid recording query strings.
 - For a suspected leak, revoke the key immediately, rotate affected admin secrets and inspect the audit log. Report issues privately to the maintainer of your deployment or repository. Include a minimal synthetic reproduction and version. Never include real mail, credentials or customer addresses.
+
+Attachment storage and Webhook notifications are separate per-mailbox opt-ins. Use a trusted HTTPS endpoint, check signatures on the original request body, reject stale requests and deduplicate by the signed event ID. Treat attachment bytes and names as untrusted. Disabling retention does not purge old files.

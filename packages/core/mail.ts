@@ -99,11 +99,19 @@ export function convertHtml(input: string) {
   return { text: compact(text), markdown: compact(md) };
 }
 
-export async function parseMail(raw: Uint8Array, envelopeFrom: string) {
-  const mail = await PostalMime.parse(raw, { forceRfc822Attachments: true });
+export async function parseMail(
+  raw: Uint8Array,
+  envelopeFrom: string,
+  retain = false,
+) {
+  const mail = await PostalMime.parse(raw, {
+    forceRfc822Attachments: true,
+    attachmentEncoding: retain ? "base64" : "arraybuffer",
+  });
   const parts = convertHtml(mail.html ?? "");
   const plain = mail.text?.trim() || parts.text;
   return {
+    attachments: mail.attachments,
     sender: (mail.from?.address || envelopeFrom).slice(0, 320),
     subject: (mail.subject?.trim() || "(no subject)").slice(0, 500),
     plain,

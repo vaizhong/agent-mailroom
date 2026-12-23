@@ -1,5 +1,7 @@
 # Agent 接入参考
 
+[V1.5 附件权限、下载、Webhook 验签与重试](inbound.md)
+
 ## MCP
 
 在客户端机器的项目目录运行 `node setup.mjs connect`，按提示输入服务地址和 Agent 密钥。向支持 `mcpServers` 的客户端合并生成的 JSON，保留原有服务。其他 stdio 客户端照抄 `command` 和 `args`。配置文件保存在 `.mailroom/profiles/<agent-id>.json`，只应允许当前本地用户访问。多台电脑应分别签发密钥。请勿将含密钥的文件放入共享盘。
@@ -31,6 +33,7 @@
 | `message_list` | `mailbox` | 最新在前，`limit` 默认 20，上限 50 |
 | `message_search` | `mailbox, q` | 文字匹配发件人和主题，`read` 还会搜索纯文本正文。查询最长 150 字符 |
 | `message_read` | `mailbox, id` | 仅 `read`。`format` 可选 `markdown` 或 `text`。默认 12000 字符，最大 50000，按 `nextOffset` 续读 |
+| `attachment_read` | `mailbox, id, part` | 仅 `read` 并单独授权附件时提供，分段读取 UTF-8 文本。用 `offset` 和 `limit` 控制范围 |
 | `message_wait` | `mailbox` | 可传最近一封的 `after`。省略时从调用时开始，约每两秒查一次。`seconds` 默认 20，上限 40。超时返回空列表和 `timedOut: true` |
 
 同一邮箱中，向前翻页将响应 `next` 作为 `before`。增量同步用最近已处理的 ID 作为 `after`，按从旧到新返回，处理完成后保存最后一封的 ID。两个游标互斥。搜索翻页要沿用原查询。等待只适合短任务，长时间循环会产生请求和审计写入。
@@ -50,7 +53,7 @@
 仅管理员可以调用以下接口。管理员请求绝不能配置给 MCP。
 
 - `POST /admin/mailboxes` 传 `{"address":"support@example.test","label":"Support"}`。创建后仍需手动绑定入站路由。
-- `POST /admin/agents` 传 `{"name":"Triage","scope":"headers","days":7,"mailboxes":["support@example.test"]}`。只在此响应返回 `{id,key}`。正文权限使用 `read`。
+- `POST /admin/agents` 传 `{"name":"Triage","scope":"headers","days":7,"mailboxes":["support@example.test"]}`。只在此响应返回 `{id,key}`。正文权限使用 `read`。只有同时显式传 `"attachments":true` 才能读取已保存附件。
 - `GET /admin/agents` 查看授权范围和有效期。`DELETE /admin/agents/{id}` 撤销。
 - `GET /admin/audit` 查看最近 100 条授权变更、邮箱创建、Agent 邮件列表、搜索、阅读和权限拒绝事件。审计不包含正文、搜索词或原始密钥。
 

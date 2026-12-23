@@ -1,8 +1,14 @@
 export interface Env {
   DB: D1Database;
   ADMIN_TOKEN: string;
+  WEBHOOK_URL?: string;
+  WEBHOOK_SECRET?: string;
 }
-export type Actor = { id: string; scope: "admin" | "read" | "headers" };
+export type Actor = {
+  id: string;
+  attachments: boolean;
+  scope: "admin" | "read" | "headers";
+};
 
 export class Problem extends Error {
   constructor(
@@ -43,14 +49,17 @@ export async function authorize(request: Request, env: Env): Promise<Actor> {
   if (!token) throw new Problem(401, "A valid bearer token is required");
   const hash = await digest(token);
   if (env.ADMIN_TOKEN?.length >= 32 && hash === (await digest(env.ADMIN_TOKEN)))
-    return { id: "admin", scope: "admin" };
+    return { id: "admin", scope: "admin", attachments: true };
   const agent = await env.DB.prepare(
-    "SELECT id,scope FROM agents WHERE key_hash=? AND revoked IS NULL AND expires>?",
+    "SELECT id,scope,attachments FROM agents WHERE key_hash=? AND revoked IS NULL AND expires>?",
   )
     .bind(hash, Date.now())
-    .first<Actor>();
+    .first<Omit<Actor, "attachments"> & { attachments: number }>();
   if (!agent) throw new Problem(401, "Invalid or expired key");
-  return agent;
+  return {
+    ...agent,
+    attachments: agent.scope === "read" && agent.attachments === 1,
+  };
 }
 
 export function audit(

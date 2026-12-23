@@ -20,7 +20,7 @@ async function start() {
   const actor = await api.me();
   if (actor.scope === "admin")
     throw new Error("Cannot run MCP as administrator");
-  await createServer(api, actor.scope === "read").connect(
+  await createServer(api, actor.scope === "read", actor.attachments).connect(
     new StdioServerTransport(),
   );
 }

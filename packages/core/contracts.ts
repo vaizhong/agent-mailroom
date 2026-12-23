@@ -6,6 +6,7 @@ export interface Mailbox {
 }
 export type Scope = "headers" | "read";
 export interface Agent {
+  attachments: boolean;
   id: string;
   name: string;
   scope: Scope;
@@ -34,6 +35,7 @@ export interface Page {
 }
 export type Format = "markdown" | "text";
 export interface Message extends Summary {
+  attachments?: FileInfo[];
   format: Format;
   content: string;
   nextOffset: number | null;
@@ -52,4 +54,33 @@ export interface Read {
   format?: Format;
   offset?: number;
   limit?: number;
+}
+
+export interface FileInfo {
+  part: number;
+  filename: string;
+  mime: string;
+  size: number;
+  available: boolean;
+}
+export interface FileData extends Omit<FileInfo, "available"> {
+  content: string;
+  encoding: "base64";
+  untrusted: true;
+}
+export interface DeliveryInfo {
+  message: string;
+  received: number;
+  attempts: number;
+  status: number | null;
+  state: "pending" | "delivered" | "cancelled" | "failed";
+  due: number | null;
+}
+export interface InboundSettings {
+  mailbox: string;
+  attachments: boolean;
+  notify: boolean;
+  host: string | null;
+  destination: string | null;
+  deliveries: DeliveryInfo[];
 }
