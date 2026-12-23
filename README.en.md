@@ -1,5 +1,7 @@
 # Agent Mailroom
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom)
+
 [中文](README.md) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
 
 A self-hosted, read-only email inbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
@@ -15,6 +17,10 @@ With Node.js 22.18+ and npm, run `node setup.mjs demo`. Open [the console](http:
 The wizard stores plaintext credentials under `.mailroom/profiles/`. For a secret-manager workflow, build with `npm ci` and `npm run build`, launch `node /absolute/path/to/dist/mcp.mjs` with `MAILROOM_URL` and `MAILROOM_KEY` set by the client. Never give an agent the admin token.
 
 ## Deploy
+
+Click **Deploy to Cloudflare** above. Choose a new Worker and D1 database, keep the `DB` binding, and supply a unique 64-character random hexadecimal `ADMIN_TOKEN`. Save it in your password manager and use it to sign in to your new console.
+
+### Deploy from your computer
 
 Run `node setup.mjs deploy` or double-click `deploy-cloudflare.cmd` on Windows. Sign in to Cloudflare when prompted. The installer provisions a uniquely named Worker and D1 database, applies migrations and uploads a generated admin secret. Keep `.mailroom/cloud.json` and `.mailroom/production.secrets.json` private and backed up. Rerun from the same checkout to update this instance. Use `node setup.mjs deploy:check` to test migrations and bundling locally.
 

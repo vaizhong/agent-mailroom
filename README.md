@@ -1,5 +1,7 @@
 # Agent Mailroom
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom)
+
 [English](README.en.md) · [接入参考](docs/integration.md) · [部署与维护](docs/deployment.md) · [Apache-2.0](LICENSE)
 
 给 AI Agent 使用的自托管域名收件箱。把客服邮箱授权给客服助手，让财务邮件留在财务邮箱。你可以在网页里查看收件、签发限时密钥、检查访问记录和撤销授权。
@@ -31,6 +33,10 @@ node setup.mjs connect
 
 ## 一键部署
 
+点击上方 **Deploy to Cloudflare**，选择新建的 Worker 和 D1，保留 `DB` 绑定。用密码管理器生成并保存一个独立的 64 位随机十六进制字符串，在部署页填入 `ADMIN_TOKEN`。部署完成后用这个值登录新控制台。[查看部署、更新及收信配置](docs/deployment.md)
+
+### 从本机部署
+
 Windows 可双击 [deploy-cloudflare.cmd](deploy-cloudflare.cmd)。其他平台运行以下命令。需要 Cloudflare 账号，首次按 Wrangler 提示登录和确认。
 
 ```sh
@@ -44,7 +50,7 @@ node setup.mjs deploy
 - 只预演安装、迁移和打包可运行 `node setup.mjs deploy:check`，全程使用本地 D1。
 - 本地空库可运行 `node setup.mjs dev`，令牌在 `.mailroom/local/admin-token`。
 - Docker 演示可运行 `docker compose up -d --build --wait`，查看令牌用 `docker compose exec mailroom cat /app/.mailroom/demo/admin-token`。与 Node 演示默认共用端口，二选一。
-- 发布到 GitHub 后可[生成 Deploy to Cloudflare 按钮](docs/deployment.md#github)。本项目不内置任何作者账号、仓库或生产域名。
+- 使用自己的公开 Fork 时，可[重新生成部署按钮](docs/deployment.md#github)，让按钮指向你的仓库。
 
 ## 能力与边界
 
