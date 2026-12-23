@@ -2,9 +2,15 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom)
 
-[中文](README.md) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
+[中文](README.md) · [V1.5.0 release notes](https://github.com/vaizhong/agent-mailroom/releases/tag/v1.5.0) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
 
 A self-hosted, read-only email inbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
+
+## What's new in V1.5
+
+- **Attachment access** requires both per-mailbox retention and a separate agent grant. Try asking an agent with **正文和附件** to summarize `feedback.txt` from the **Feedback notes** demo message.
+- **Signed Webhooks** deliver a minimal event to an HTTPS receiver. Use `verifyWebhook` from the SDK and deduplicate the signed message ID. The console shows the latest ten deliveries per mailbox.
+- **Upgrading from V1.0** preserves existing mail and grants. Back up D1 and redeploy with your original bindings. Both features start disabled. Existing keys gain no file access. There is no historical backfill.
 
 ## Try it locally
 
@@ -26,7 +32,7 @@ Run `node setup.mjs deploy` or double-click `deploy-cloudflare.cmd` on Windows. 
 
 Create a mailbox under **邮箱 → 新建邮箱**. In Cloudflare Email Routing, point only a new dedicated address at this Worker. The installer never changes MX records, forwarding or catch-all rules. Local and Docker demo modes do not receive public mail. After publishing a public fork, run `node scripts/deploy-link.mjs https://github.com/OWNER/REPO` to generate its [Deploy to Cloudflare button](https://developers.cloudflare.com/workers/platform/deploy-buttons/). Use a fresh Worker and D1, and provide a random 64-character hex ADMIN_TOKEN.
 
-## Limits
+## Attachment limits and Webhook setup
 
 V1.5 adds optional attachment retention and signed Webhooks. Both are off by default per mailbox. Under **邮箱 → 收信设置**, enable retention for future messages. Grant **正文和附件** to a new agent for attachment access. The demo email **Feedback notes** includes a sample. Retained non-inline files are limited to 512 KiB each, 2 MiB total and 16 entries per message. MCP `attachment_read` returns UTF-8 text only. Use the CLI for binary files.
 
