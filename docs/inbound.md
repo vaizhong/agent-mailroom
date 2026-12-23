@@ -23,6 +23,8 @@ CLI 只写入显式指定的新文件，拒绝覆盖。REST 访问 `GET /v1/mess
 
 ## Webhook
 
+同一 Cloudflare 区域内的 Worker 也可以作为接收端。升级模板时保留 `wrangler.jsonc` 的 [`global_fetch_strictly_public`](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#global-fetch-strictly-public) 标志，确保回调经过公开路由和访问控制。接收端应使用独立的 HTTPS 路径，并允许已签名的 POST 请求。
+
 每个实例使用一个由部署者指定的 HTTPS 目标。此设置独立于 Agent 密钥。请先部署接收端，再按需启用邮箱。
 
 1. 将 `WEBHOOK_URL` 和 `WEBHOOK_SECRET` 加到 Worker 的 Secrets。本地安装器可将两个字段加入私有的 `.mailroom/production.secrets.json` 后重新部署，保留原来的 `ADMIN_TOKEN`。本地开发用 `npm run dev`，由环境注入这两个值。URL 禁止用户名、密码、查询和片段，不能重定向。签名密钥使用独立随机值，推荐 32 随机字节的十六进制表示，不能复用管理员令牌。

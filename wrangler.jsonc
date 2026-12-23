@@ -3,6 +3,7 @@
   "name": "agent-mailroom",
   "main": "dist/worker.mjs",
   "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": true,
   "triggers": { "crons": ["*/5 * * * *"] },
   "assets": { "directory": "./dist/web", "run_worker_first": ["/v1/*"] },

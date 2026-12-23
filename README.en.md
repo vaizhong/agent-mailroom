@@ -12,6 +12,8 @@ A self-hosted, read-only email inbox for AI agents. A Cloudflare Worker receives
 - **Signed Webhooks** deliver a minimal event to an HTTPS receiver. Use `verifyWebhook` from the SDK and deduplicate the signed message ID. The console shows the latest ten deliveries per mailbox.
 - **Upgrading from V1.0** preserves existing mail and grants. Back up D1 and redeploy with your original bindings. Both features start disabled. Existing keys gain no file access. There is no historical backfill.
 
+On Windows, stop any local demo running from the same checkout before upgrading. For same-zone Worker callbacks, keep the `global_fetch_strictly_public` compatibility flag when merging the new configuration.
+
 ## Try it locally
 
 With Node.js 22.18+ and npm, run `node setup.mjs demo`. Open [the console](http://127.0.0.1:8797/) and sign in with the contents of `.mailroom/demo/admin-token`. The demo has two synthetic mailboxes and four messages. For Docker, run `docker compose up --build -d --wait` instead and retrieve the token with `docker compose exec mailroom cat /app/.mailroom/demo/admin-token`.
