@@ -11,6 +11,7 @@ export interface Env {
 export type Actor = {
   id: string;
   outbound: Outbound;
+  tasks: boolean;
   attachments: boolean;
   scope: "admin" | "read" | "headers";
 };
@@ -63,15 +64,27 @@ export async function authorize(request: Request, env: Env): Promise<Actor> {
   if (!token) throw new Problem(401, "A valid bearer token is required");
   const hash = await digest(token);
   if (env.ADMIN_TOKEN?.length >= 32 && hash === (await digest(env.ADMIN_TOKEN)))
-    return { id: "admin", scope: "admin", attachments: true, outbound: "none" };
+    return {
+      id: "admin",
+      scope: "admin",
+      tasks: true,
+      attachments: true,
+      outbound: "none",
+    };
   const agent = await env.DB.prepare(
-    "SELECT id,scope,attachments,outbound FROM agents WHERE key_hash=? AND revoked IS NULL AND expires>?",
+    "SELECT id,scope,attachments,outbound,tasks FROM agents WHERE key_hash=? AND revoked IS NULL AND expires>?",
   )
     .bind(hash, Date.now())
-    .first<Omit<Actor, "attachments"> & { attachments: number }>();
+    .first<
+      Omit<Actor, "attachments" | "tasks"> & {
+        attachments: number;
+        tasks: number;
+      }
+    >();
   if (!agent) throw new Problem(401, "Invalid or expired key");
   return {
     ...agent,
+    tasks: agent.scope === "read" && agent.tasks === 1,
     attachments: agent.scope === "read" && agent.attachments === 1,
   };
 }

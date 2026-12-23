@@ -8,9 +8,16 @@ import { localRuntime, deliver } from "./runtime.mjs";
 
 const demo = process.argv.includes("--demo");
 const preview = demo && process.argv.includes("--preview");
+const collaboration = demo && process.argv.includes("--collaboration");
 const storage = resolve(
   ".mailroom",
-  preview ? "preview-v2" : demo ? "demo" : "local",
+  collaboration
+    ? "preview-v21"
+    : preview
+      ? "preview-v2"
+      : demo
+        ? "demo"
+        : "local",
 );
 await mkdir(storage, { recursive: true, mode: 0o700 });
 const secret = storage + "/admin-token";
@@ -96,6 +103,10 @@ if (demo) {
   }
   const { seedDrafts } = await import("./demo-outbox.mjs");
   await seedDrafts({ db, origin, token }, sample);
+  if (collaboration) {
+    const { seedTasks } = await import("./demo-tasks.mjs");
+    await seedTasks({ origin, token }, sample);
+  }
 }
 const assets = new Map();
 for (const [path, file, type] of [
@@ -115,7 +126,9 @@ const headers = Object.fromEntries(
       return [line.slice(0, i).trim(), line.slice(i + 1).trim()];
     }),
 );
-const port = Number(process.env.PORT || (preview ? 8800 : 8797));
+const port = Number(
+  process.env.PORT || (collaboration ? 8801 : preview ? 8800 : 8797),
+);
 const host = process.env.MAILROOM_CONTAINER === "1" ? "0.0.0.0" : "127.0.0.1";
 const app = createServer(async (req, res) => {
   try {

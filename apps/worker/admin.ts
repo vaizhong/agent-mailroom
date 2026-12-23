@@ -37,17 +37,19 @@ export async function manage(
   if (route === "GET /admin/agents") {
     const { results } = await db
       .prepare(
-        `SELECT a.id,a.name,a.scope,a.attachments,a.outbound,a.created,a.expires,a.revoked,
+        `SELECT a.id,a.name,a.scope,a.tasks,a.attachments,a.outbound,a.created,a.expires,a.revoked,
       json_group_array(g.mailbox) mailboxes FROM agents a JOIN grants g ON g.agent=a.id GROUP BY a.id ORDER BY a.created DESC`,
       )
       .all<
-        Omit<Agent, "mailboxes" | "attachments"> & {
+        Omit<Agent, "mailboxes" | "attachments" | "tasks"> & {
+          tasks: number;
           mailboxes: string;
           attachments: number;
         }
       >();
     return results.map((a) => ({
       ...a,
+      tasks: Boolean(a.tasks),
       attachments: Boolean(a.attachments),
       mailboxes: JSON.parse(a.mailboxes),
     }));
@@ -82,6 +84,7 @@ export async function manage(
       mailboxes,
       days,
       attachments = false,
+      tasks = false,
       outbound = "none",
     } = await input(request);
     if (
@@ -92,6 +95,8 @@ export async function manage(
         400,
         "Outbound drafts require read access and a valid permission",
       );
+    if (typeof tasks !== "boolean" || (tasks && scope !== "read"))
+      throw new Problem(400, "Tasks require read permission");
     if (typeof attachments !== "boolean" || (attachments && scope !== "read"))
       throw new Problem(400, "Attachment access requires read permission");
     if (!Array.isArray(mailboxes) || !mailboxes.length || mailboxes.length > 32)
@@ -122,7 +127,7 @@ export async function manage(
     await db.batch([
       db
         .prepare(
-          "INSERT INTO agents(id,name,key_hash,scope,created,expires,attachments,outbound) VALUES(?,?,?,?,?,?,?,?)",
+          "INSERT INTO agents(id,name,key_hash,scope,created,expires,attachments,outbound,tasks) VALUES(?,?,?,?,?,?,?,?,?)",
         )
         .bind(
           id,
@@ -133,6 +138,7 @@ export async function manage(
           now + days * 86400000,
           Number(attachments),
           outbound,
+          Number(tasks),
         ),
       ...boxes.map((box) =>
         db.prepare("INSERT INTO grants VALUES(?,?)").bind(id, box),

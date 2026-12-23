@@ -8,6 +8,14 @@ export class ConsoleApi extends Mailroom {
       body: data ? JSON.stringify(data) : undefined,
     });
   }
+  taskAction(mailbox: string, id: string, data: object) {
+    return this.send<unknown>(
+      "tasks/" + encodeURIComponent(id),
+      { mailbox },
+      undefined,
+      { method: "POST", body: JSON.stringify(data) },
+    );
+  }
   agents() {
     return this.request<Agent[]>("admin/agents");
   }

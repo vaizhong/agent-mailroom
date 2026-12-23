@@ -1,3 +1,5 @@
+import { classify } from "./classification";
+import { enqueue } from "./tasks";
 import { storeFiles } from "./attachments";
 import { parseMail } from "../../packages/core/mail";
 import { digest, addressOf, recipientOf, Problem } from "./auth";
@@ -15,10 +17,14 @@ export async function acceptMail(
   }
   const policy = await db
     .prepare(
-      "SELECT s.attachments,s.destination FROM mailboxes b LEFT JOIN inbound_settings s ON b.address=s.mailbox WHERE b.address=?",
+      "SELECT s.attachments,s.destination,r.rules FROM mailboxes b LEFT JOIN inbound_settings s ON b.address=s.mailbox LEFT JOIN task_rules r ON r.mailbox=b.address AND r.enabled=1 WHERE b.address=?",
     )
     .bind(mailbox)
-    .first<{ attachments: number | null; destination: string | null }>();
+    .first<{
+      attachments: number | null;
+      destination: string | null;
+      rules: string | null;
+    }>();
   if (!policy) return message.setReject("Unknown envelope recipient");
   if (message.rawSize > 8 * 1024 * 1024)
     return message.setReject("Message exceeds 8 MiB");
@@ -59,6 +65,10 @@ export async function acceptMail(
         threadRefs,
       ),
   ];
+  if (policy.rules) {
+    const category = classify(JSON.parse(policy.rules), { sender, subject });
+    batch.push(...enqueue(db, mailbox, id, category, received, true));
+  }
   if (policy.attachments) batch.push(...storeFiles(db, id, attachments));
   if (policy.destination)
     batch.push(

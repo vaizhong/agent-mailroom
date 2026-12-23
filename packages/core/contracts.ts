@@ -1,5 +1,6 @@
 import type { Outbound } from "./outbox";
 export type * from "./outbox";
+export type * from "./tasks";
 export interface Mailbox {
   address: string;
   label: string;
@@ -8,6 +9,7 @@ export interface Mailbox {
 }
 export type Scope = "headers" | "read";
 export interface Agent {
+  tasks: boolean;
   outbound: Outbound;
   attachments: boolean;
   id: string;

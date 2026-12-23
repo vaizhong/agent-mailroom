@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Bot,
   Check,
+  ListChecks,
   CircleHelp,
   CodeXml,
   Copy,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { ConsoleApi, describe, stamp } from "./api";
 import { Connect, Modal, NewItem } from "./forms";
+import { TaskCenter } from "./tasks";
 import { Outbox } from "./outbox";
 import { Inbound } from "./inbound";
 import { InboxView } from "./inbox";
@@ -29,6 +31,7 @@ import type { Agent, Mailbox, Entry } from "../../packages/core/contracts";
 
 const pages = {
   boxes: { label: "邮箱", icon: Inbox },
+  tasks: { label: "任务中心", icon: ListChecks },
   agents: { label: "Agent", icon: Bot },
   outbox: { label: "发信审批", icon: Send },
   events: { label: "访问记录", icon: ScrollText },
@@ -187,6 +190,7 @@ function Agents({
                 <b>{a.name}</b>
                 <small>
                   {a.mailboxes.join(" · ")}
+                  {a.tasks && " · 任务协作"}
                   {a.outbound === "reply"
                     ? " · 可拟回复"
                     : a.outbound === "compose"
@@ -270,6 +274,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     events: data?.events.length,
     connect: undefined,
     outbox: undefined,
+    tasks: undefined,
   };
   const create = tab === "agents" && data?.boxes.length ? "agents" : "boxes";
   const dismiss = () => show(undefined);
@@ -359,6 +364,13 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                 </div>
               ) : !data ? (
                 !error && "正在连接…"
+              ) : tab === "tasks" ? (
+                <TaskCenter
+                  api={api}
+                  boxes={data.boxes}
+                  agents={data.agents}
+                  tick={tick}
+                />
               ) : counts[tab] === 0 ? (
                 <div className="panel empty">
                   <KeyRound />
@@ -402,7 +414,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
           <div className="stack">
             <p>
               撤销后，{modal.name} 的密钥将无法再访问邮箱。该 Agent
-              的待审邮件也会失效。
+              的待审邮件也会失效，未完成的任务将回到待认领列表。
             </p>
             <button
               className="primary danger"

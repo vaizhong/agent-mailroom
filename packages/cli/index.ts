@@ -4,7 +4,7 @@ import { Mailroom } from "../sdk/index";
 const [command, mailbox, value, part, path] = process.argv.slice(2);
 async function run() {
   if (!command || command === "--help")
-    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | read <mailbox> <id> | download <mailbox> <id> <part> <path> | compose <file.json> | reply <file.json> | outbox | draft <id> | cancel <id> <revision>";
+    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | read <mailbox> <id> | download <mailbox> <id> <part> <path> | compose <file.json> | reply <file.json> | tasks <mailbox> | task <mailbox> <id> | claim|release|complete <mailbox> <id> <revision> [note] | outbox | draft <id> | cancel <id> <revision>";
   const api = new Mailroom(
     process.env.MAILROOM_URL ?? "",
     process.env.MAILROOM_KEY ?? "",
@@ -13,6 +13,21 @@ async function run() {
     const input = JSON.parse(await readFile(mailbox, "utf8"));
     return api[command](input);
   }
+  if (command === "tasks" && mailbox) return api.tasks({ mailbox });
+  if (command === "task" && mailbox && value) return api.task(mailbox, value);
+  if (
+    (command === "claim" || command === "release" || command === "complete") &&
+    mailbox &&
+    value &&
+    part
+  )
+    return api.changeTask({
+      mailbox,
+      id: value,
+      revision: part,
+      action: command,
+      note: path,
+    });
   if (command === "outbox") return api.outbox();
   if (command === "draft" && mailbox) return api.draft(mailbox);
   if (command === "cancel" && mailbox && value)

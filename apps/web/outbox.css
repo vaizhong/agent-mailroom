@@ -173,17 +173,6 @@ dialog:has(.review) {
   }
 }
 @media (max-width: 610px) {
-  nav button {
-    flex-direction: column;
-    gap: 3px;
-    font-size: 12px;
-    padding: 7px 0;
-    white-space: nowrap;
-  }
-  nav svg {
-    display: block;
-    width: 17px;
-  }
   dialog:has(.review) {
     padding: 16px;
     max-height: 94dvh;

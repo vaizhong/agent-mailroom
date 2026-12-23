@@ -25,6 +25,7 @@ async function start() {
     actor.scope === "read",
     actor.attachments,
     actor.outbound,
+    actor.tasks,
   ).connect(new StdioServerTransport());
 }
 start().catch(() => {

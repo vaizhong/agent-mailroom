@@ -8,6 +8,14 @@
 
 Cloudflare Email Routing 把指定地址的邮件交给 Worker，D1 保存邮件头、纯文本和 Markdown。Agent 在本机通过 MCP stdio 连接，也可以直接使用 REST、TypeScript 或 CLI。收件无需 Gmail 或模型供应商密钥。真实发信通过 Resend 单独配置。
 
+## V2.1 预览 · 多 Agent 协作
+
+同一邮箱可以由多个 Agent 分工处理。管理员在「任务中心」按主题或发件人设置分类规则，查看原邮件，分派任务或重新打开已完成的任务。Agent 可以认领、写备注、交接和完成任务。已入队邮件由当前负责人拟回复，发送仍须逐封审批。
+
+运行 `npm ci` 后执行 `node scripts/start.mjs --demo --collaboration`。打开 [本地任务演示](http://127.0.0.1:8801/)，用 `.mailroom/preview-v21/admin-token` 登录，选择「任务中心」里的 `support@example.test`。此演示使用独立本地数据库，模拟发送。
+
+从 V2.0 升级需应用 `0004_collaboration.sql`。自动入队和新密钥的协作权限默认关闭。旧密钥不获得新权限。上方部署按钮指向 GitHub 默认分支。[查看演示步骤、MCP 工具与接口](docs/tasks.md)
+
 ## V2.0 · Agent 拟稿与人工审批
 
 在项目目录运行 `npm ci` 后执行 `node scripts/start.mjs --demo --preview`。打开 [本地预览](http://127.0.0.1:8800/)，用 `.mailroom/preview-v2/admin-token` 登录，进入 **发信审批**。队列中有一封新邮件和一封回复，可直接模拟批准或退回。预览使用独立的本地数据，不会投递邮件。上方按钮可将 V2.0 部署到你自己的 Cloudflare 账号，部署后发信默认关闭。
@@ -92,13 +100,14 @@ node setup.mjs deploy
 
 ## 能力与边界
 
-| 能力 | V2.0 |
+| 能力 | V2.1 预览 |
 | --- | --- |
 | 邮箱隔离 | 按实际投递地址归箱，每个 Agent 可授权 1 至 32 个邮箱，密钥 1 至 365 天有效 |
 | MCP 工具 | 列邮箱、列邮件、搜索、读正文、短时等待。仅邮件头权限隐藏正文工具，单独授权后支持分段读取文本附件 |
 | 收件 | 同一邮箱中原始字节完全一致的邮件去重。未知地址拒收。邮件上限 8 MiB，两种正文合计上限 1,500,000 字节 |
 | 数据 | 邮件和访问记录持续保留。可按邮箱保存小附件，不存原始 MIME 或远程图片 |
 | 新邮件通知 | 按邮箱启用 HMAC 签名通知，支持失败重试和投递记录，默认关闭 |
+| 协作 | 每封邮件一个任务，按邮箱分类、认领、交接、分派，保留处理记录 |
 | 发信 | Agent 提交新邮件或按原会话回复，管理员逐封审批，默认关闭 |
 | 范围 | 无自动回复、转发、IMAP 或托管模型。Docker 是本地演示，真实入站走 Cloudflare |
 
@@ -110,7 +119,7 @@ node setup.mjs deploy
 npm ci
 npm run typecheck
 npm run build
-node --test tests/outbox.test.mjs
+node --test tests/tasks.test.mjs tests/outbox.test.mjs
 ```
 
 `apps/worker` 处理收信和授权，`apps/web` 是中文控制台，`packages/core` 放邮件解析与数据契约，`packages/mcp`、`packages/sdk`、`packages/cli` 提供接入层。数据库迁移放在 `migrations`。修改收信或授权时可定向运行 `node --test tests/agent.test.mjs`。CI 执行 `npm test` 和部署预演。

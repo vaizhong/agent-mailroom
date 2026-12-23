@@ -10,17 +10,20 @@ import type { Mailbox, Page, Message } from "../../packages/core/contracts";
 import { Attachments } from "./attachments";
 import { ConsoleApi, describe, stamp } from "./api";
 
-function Reader({
+export function Reader({
+  queue = true,
   api,
   mailbox,
   id,
   back,
 }: {
   api: ConsoleApi;
+  queue?: boolean;
   mailbox: string;
   id: string;
   back: () => void;
 }) {
+  const [queued, markQueued] = useState(false);
   const [message, setMessage] = useState<Message>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,6 +63,33 @@ function Reader({
       {error && <p role="alert">{error}</p>}
       {message ? (
         <>
+          {queue && (
+            <button
+              className="outline enqueue"
+              disabled={busy || queued}
+              onClick={async () => {
+                setBusy(true);
+                setError("");
+                try {
+                  await api.taskAction(mailbox, id, {
+                    action: "create",
+                    category: "未分类",
+                  });
+                  markQueued(true);
+                } catch (e) {
+                  setError(
+                    (e as { status?: number }).status === 409
+                      ? "邮件已在任务中心或仍有回复待审批"
+                      : describe(e),
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {queued ? "已加入任务中心" : "加入任务中心"}
+            </button>
+          )}
           <h2>{message.subject}</h2>
           <p>
             {message.sender} · {stamp(message.received)}

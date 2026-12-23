@@ -1,4 +1,9 @@
 import type {
+  Task,
+  TaskEvent,
+  TaskChange,
+  TaskQuery,
+  TaskPage,
   FileData,
   Compose,
   Reply,
@@ -89,6 +94,7 @@ export class Mailroom {
       id: string;
       scope: Scope | "admin";
       attachments: boolean;
+      tasks: boolean;
       outbound: Outbound;
     }>("me", {}, signal);
   }
@@ -119,6 +125,24 @@ export class Mailroom {
       "outbox/" + encodeURIComponent(id) + "/cancel",
       { revision },
       signal,
+    );
+  }
+  tasks(query: TaskQuery, signal?: AbortSignal) {
+    return this.request<TaskPage>("tasks", query, signal);
+  }
+  task(mailbox: string, id: string, signal?: AbortSignal) {
+    return this.request<{ task: Task; events: TaskEvent[] }>(
+      "tasks/" + encodeURIComponent(id),
+      { mailbox },
+      signal,
+    );
+  }
+  changeTask({ mailbox, id, ...data }: TaskChange, signal?: AbortSignal) {
+    return this.send<Task>(
+      "tasks/" + encodeURIComponent(id),
+      { mailbox },
+      signal,
+      { method: "POST", body: JSON.stringify(data) },
     );
   }
   mailboxes(signal?: AbortSignal) {

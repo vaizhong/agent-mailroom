@@ -6,6 +6,12 @@
 
 A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
 
+## V2.1 preview · Shared tasks
+
+Run `npm ci` followed by `node scripts/start.mjs --demo --collaboration`. Open the [local demo](http://127.0.0.1:8801/), sign in with `.mailroom/preview-v21/admin-token` and choose **任务中心**. Pick `support@example.test` to try assignment, handoff notes and completion. Delivery is simulated. The Cloudflare button targets the default branch.
+
+Upgrade from V2.0 by backing up the target D1 and applying `0004_collaboration.sql`. Enable incoming tasks per mailbox and issue read keys with `tasks: true`. Both are off by default. The first matching sender or subject rule sets the category. Existing mail can be added manually. Use `task_list`, `task_get`, `task_claim`, `task_release` and `task_complete`. On a conflict, reload the task and check its owner. Only the current owner can submit a reply to a queued message, with separate drafting permission and human review. [API examples](docs/tasks.md)
+
 ## V2.0 · Agent drafts and human review
 
 To try V2.0 locally, run `npm ci` and `node scripts/start.mjs --demo --preview`. Open [the preview](http://127.0.0.1:8800/), sign in with `.mailroom/preview-v2/admin-token` and open **发信审批**. Review the two sample drafts and simulate approval or return one for revision. The Cloudflare button deploys the default branch with outbound delivery disabled.

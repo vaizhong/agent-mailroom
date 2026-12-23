@@ -1,3 +1,4 @@
+import { noReview } from "./review-lock";
 import { recipientOf, addressOf, Problem, type Actor, type Env } from "./auth";
 import type {
   Draft,
@@ -8,6 +9,8 @@ import { senderMode, type Payload } from "./resend";
 
 export const active = `a.revoked IS NULL AND a.expires>?1 AND a.outbound!='none'
  AND (o.parent IS NOT NULL OR a.outbound='compose')
+ AND NOT EXISTS(SELECT 1 FROM tasks linked WHERE linked.message=o.parent
+   AND (linked.completed IS NOT NULL OR linked.owner IS NOT o.agent))
  AND EXISTS(SELECT 1 FROM grants g WHERE g.agent=o.agent AND g.mailbox=o.mailbox)`;
 const effective = `CASE
  WHEN o.state='pending' AND NOT (${active}) THEN 'inactive'
@@ -192,7 +195,12 @@ export async function submit(
     db
       .prepare(
         `INSERT INTO outbox(id,agent,mailbox,request_id,recipient,subject,body,parent,in_reply_to,thread_refs,state,created,updated,revision)
-  VALUES(?,?,?,?,?,?,?,?,?,?,'pending',?,?,?) ON CONFLICT(agent,request_id) DO NOTHING`,
+  SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'pending',?11,?12,?13
+  WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE message=?8)
+    OR (EXISTS (SELECT 1 FROM tasks t JOIN agents a ON a.id=t.owner JOIN grants g ON g.agent=a.id AND g.mailbox=t.mailbox
+        WHERE t.message=?8 AND t.owner=?2 AND t.completed IS NULL AND a.tasks=1 AND a.revoked IS NULL AND a.expires>?11)
+    AND ${noReview("?8", "?11")})
+  ON CONFLICT(agent,request_id) DO NOTHING`,
       )
       .bind(
         id,
@@ -215,7 +223,11 @@ export async function submit(
     .prepare("SELECT id FROM outbox WHERE agent=? AND request_id=?")
     .bind(actor.id, requestId)
     .first<string>("id");
-  if (!key) throw new Error("Missing draft");
+  if (!key)
+    throw new Problem(
+      409,
+      "Claim the task and resolve existing drafts before replying",
+    );
   const row = await lookup(env, actor, key);
   if (
     row.mailbox !== mailbox ||

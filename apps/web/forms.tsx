@@ -106,6 +106,14 @@ export function Connect({ secret }: { secret?: string }) {
         </p>
       </details>
       <details>
+        <summary>如何让多个 Agent 协作？</summary>
+        <p>
+          给每个 Agent 单独开启任务协作。在任务中心按邮箱开启自动分类。通过
+          task_list 查找待办，task_claim 认领后再处理。需要交接时用 task_release
+          写下备注。
+        </p>
+      </details>
+      <details>
         <summary>手动配置模板</summary>
         <p>将路径改为本机绝对路径，通过客户端密钥存储注入 Agent 密钥。</p>
         <pre>{config}</pre>
@@ -143,6 +151,7 @@ export function NewItem({
           mailboxes: data.getAll("boxes"),
           scope: data.get("scope") === "files" ? "read" : data.get("scope"),
           outbound: data.get("outbound") ?? "none",
+          tasks: data.has("tasks"),
           attachments: data.get("scope") === "files",
           days: Number(data.get("days")),
         });
@@ -232,6 +241,15 @@ export function NewItem({
                   <option value="reply">仅提交回复</option>
                   <option value="compose">提交新邮件和回复</option>
                 </select>
+              </label>
+              <label className="check">
+                <input
+                  key={String(canWrite)}
+                  type="checkbox"
+                  name="tasks"
+                  disabled={!canWrite}
+                />
+                允许认领、交接和完成任务{!canWrite && "（需读取正文）"}
               </label>
               <p>每封邮件都需管理员审批。最多授权 32 个邮箱。</p>
             </>

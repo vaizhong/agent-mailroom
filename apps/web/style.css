@@ -649,9 +649,24 @@ pre,
     padding: 24px;
   }
 }
-@media (max-width: 380px) {
+@media (max-width: 610px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+  }
+  nav button {
+    flex-direction: column;
+    gap: 3px;
+    font-size: clamp(11px, 3.2vw, 12px);
+    padding: 7px 0;
+    white-space: nowrap;
+  }
   nav svg {
-    display: none;
+    width: 17px;
+  }
+  .split {
+    height: calc(100dvh - 215px);
   }
 }
 

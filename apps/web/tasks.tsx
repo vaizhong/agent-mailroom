@@ -1,0 +1,412 @@
+import "./tasks.css";
+import { useEffect, useState } from "react";
+import {
+  ListChecks,
+  ChevronRight,
+  SlidersHorizontal,
+  MailOpen,
+  ArrowLeft,
+} from "lucide-react";
+import type {
+  Agent,
+  Mailbox,
+  Task,
+  TaskEvent,
+  TaskPage,
+  TaskState,
+} from "../../packages/core/contracts";
+import { ConsoleApi, describe, stamp } from "./api";
+import { Rules } from "./task-rules";
+import { Modal } from "./forms";
+import { Reader } from "./inbox";
+
+const views = {
+  all: "全部",
+  open: "待认领",
+  working: "处理中",
+  done: "已完成",
+};
+const actions: Record<string, string> = {
+  create: "加入任务",
+  classify: "自动分类",
+  assign: "分派给",
+  claim: "认领",
+  release: "交回队列",
+  complete: "完成",
+  reopen: "重新打开",
+};
+type Detail = { task: Task; events: TaskEvent[] };
+
+function TaskDialog({
+  api,
+  task,
+  agents,
+  close,
+  changed,
+}: {
+  api: ConsoleApi;
+  task: Task;
+  agents: Agent[];
+  close: () => void;
+  changed: () => void;
+}) {
+  const [detail, set] = useState<Detail>();
+  const [owner, assign] = useState("");
+  const [note, write] = useState("");
+  const [busy, wait] = useState(false);
+  const [reading, read] = useState(false);
+  const [error, fail] = useState("");
+  const { id, mailbox } = task;
+  useEffect(() => {
+    const c = new AbortController();
+    api
+      .task(mailbox, id, c.signal)
+      .then(set)
+      .catch((e) => {
+        if (!c.signal.aborted) fail(describe(e));
+      });
+    return () => c.abort();
+  }, [api, id, mailbox]);
+  const current = detail?.task ?? task;
+  const options = agents.filter(
+    (a) =>
+      a.tasks &&
+      !a.revoked &&
+      a.expires > Date.now() &&
+      a.mailboxes.includes(mailbox) &&
+      a.id !== current.owner,
+  );
+  async function decide(action: string) {
+    wait(true);
+    fail("");
+    try {
+      await api.taskAction(mailbox, id, {
+        action,
+        revision: current.revision,
+        note,
+        ...(action === "assign" ? { owner } : {}),
+      });
+      changed();
+    } catch (e) {
+      fail(
+        (e as { status?: number }).status === 409
+          ? "请重新打开任务核对负责人，若有待审回复请先处理审批。"
+          : describe(e),
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <Modal title={reading ? "原邮件" : "任务详情"} close={close} busy={busy}>
+      <div className="stack task-detail">
+        {reading ? (
+          <>
+            <button className="outline" onClick={() => read(false)}>
+              <ArrowLeft />
+              返回任务
+            </button>
+            <Reader
+              queue={false}
+              api={api}
+              mailbox={mailbox}
+              id={id}
+              back={() => read(false)}
+            />
+          </>
+        ) : (
+          <>
+            <div>
+              <strong>{task.subject || "无主题"}</strong>
+              <p>
+                {task.sender} → {mailbox} · {stamp(task.received)}
+              </p>
+            </div>
+            <div className="task-line">
+              <span className="task-category">{task.category}</span>
+              <span>
+                {views[current.state]}
+                {current.ownerName && " · " + current.ownerName}
+              </span>
+              <button disabled={busy} onClick={() => read(true)}>
+                <MailOpen />
+                原邮件
+              </button>
+            </div>
+            {detail && (
+              <>
+                <label>
+                  处理备注
+                  <input
+                    maxLength={500}
+                    value={note}
+                    onChange={(e) => write(e.target.value)}
+                    placeholder="可选，向接手的 Agent 说明进度"
+                  />
+                </label>
+                {current.state === "done" ? (
+                  <button
+                    className="outline"
+                    disabled={busy}
+                    onClick={() => decide("reopen")}
+                  >
+                    重新打开
+                  </button>
+                ) : (
+                  <>
+                    <div className="task-line">
+                      <select
+                        aria-label="选择负责人"
+                        value={owner}
+                        disabled={!options.length}
+                        onChange={(e) => assign(e.target.value)}
+                      >
+                        <option value="">
+                          {options.length ? "选择负责人" : "暂无可分派的 Agent"}
+                        </option>
+                        {options.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name} · {a.id.slice(0, 6)}
+                            {a.outbound === "none"
+                              ? " · 不可拟稿"
+                              : " · 可拟回复"}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        disabled={busy || !owner}
+                        className="primary"
+                        onClick={() => decide("assign")}
+                      >
+                        {current.owner ? "转交" : "分派"}
+                      </button>
+                    </div>
+                    {!options.length && !current.owner && (
+                      <p>在「Agent」中创建拥有该邮箱任务协作权限的密钥。</p>
+                    )}
+                    <div className="task-line">
+                      {current.owner && (
+                        <button
+                          className="outline"
+                          disabled={busy}
+                          onClick={() => decide("release")}
+                        >
+                          交回队列
+                        </button>
+                      )}
+                      <button
+                        className="outline"
+                        disabled={busy}
+                        onClick={() => decide("complete")}
+                      >
+                        标记完成
+                      </button>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <section className="task-log">
+              <h3>处理记录</h3>
+              {detail?.events.map((event, i) => (
+                <div key={i}>
+                  <time>{stamp(event.at)}</time>{" "}
+                  {event.actor === "admin"
+                    ? "管理员"
+                    : event.actor === "system"
+                      ? "系统"
+                      : event.actor}{" "}
+                  · {actions[event.action]}{" "}
+                  {event.action === "assign" && event.owner}
+                  {event.note && <p>{event.note}</p>}
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+export function TaskCenter({
+  api,
+  boxes,
+  agents,
+  tick,
+}: {
+  api: ConsoleApi;
+  boxes: Mailbox[];
+  agents: Agent[];
+  tick: number;
+}) {
+  const [selected, select] = useState(
+    () =>
+      boxes.find((b) =>
+        agents.some(
+          (a) =>
+            a.tasks &&
+            !a.revoked &&
+            a.expires > Date.now() &&
+            a.mailboxes.includes(b.address),
+        ),
+      )?.address ?? "",
+  );
+  const mailbox = selected || boxes[0]?.address;
+  const [view, filter] = useState<TaskState | "all">("all");
+  const [category, setCategory] = useState("");
+  const [modal, open] = useState<Task | "rules">();
+  const [page, set] = useState<TaskPage>();
+  const [pagination, go] = useState<{ tick: number; before: number }>();
+  const cursor = pagination?.tick === tick ? pagination.before : undefined;
+  const [version, refresh] = useState(0);
+  const [error, fail] = useState("");
+  const [busy, wait] = useState(false);
+  useEffect(() => {
+    if (!mailbox) return;
+    const controller = new AbortController();
+    wait(true);
+    fail("");
+    api
+      .tasks({ mailbox, view, category, before: cursor }, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted)
+          set((prev) =>
+            cursor && prev
+              ? { ...data, items: [...prev.items, ...data.items] }
+              : data,
+          );
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) fail(describe(e));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) wait(false);
+      });
+    return () => controller.abort();
+  }, [api, mailbox, view, category, cursor, version, tick]);
+  function reset() {
+    go(undefined);
+    set(undefined);
+    refresh((n) => n + 1);
+  }
+  if (!mailbox) return <div className="panel empty">请先创建邮箱</div>;
+  return (
+    <>
+      <div className="task-bar">
+        <select
+          value={mailbox}
+          aria-label="任务邮箱"
+          onChange={(e) => {
+            select(e.target.value);
+            setCategory("");
+            reset();
+          }}
+        >
+          {boxes.map((b) => (
+            <option key={b.address}>{b.address}</option>
+          ))}
+        </select>
+        <button className="outline" onClick={() => open("rules")}>
+          <SlidersHorizontal />
+          自动分类
+        </button>
+      </div>
+      <div className="panel">
+        <div className="task-tabs">
+          {(Object.keys(views) as (keyof typeof views)[]).map((k) => (
+            <button
+              key={k}
+              aria-pressed={k === view}
+              onClick={() => {
+                filter(k);
+                reset();
+              }}
+            >
+              {views[k]}
+            </button>
+          ))}
+          {category && (
+            <button
+              className="task-category"
+              title="清除分类筛选"
+              onClick={() => {
+                setCategory("");
+                reset();
+              }}
+            >
+              {category} ×
+            </button>
+          )}
+        </div>
+        {error && (
+          <p className="center" role="alert">
+            {error}
+          </p>
+        )}
+        {page?.items.map((t) => (
+          <div key={t.id} className="task-row">
+            <button
+              className="task-category"
+              title={"只看" + t.category}
+              onClick={() => {
+                setCategory(t.category);
+                reset();
+              }}
+            >
+              {t.category}
+            </button>
+            <button className="task-main" onClick={() => open(t)}>
+              <span>
+                <b>{t.subject || "无主题"}</b>
+                <small>{t.sender}</small>
+              </span>
+              <span className={"task-status " + t.state}>{views[t.state]}</span>
+              <span className="task-owner">{t.ownerName ?? "—"}</span>
+              <time>{stamp(t.updated)}</time>
+              <ChevronRight />
+            </button>
+          </div>
+        ))}
+        {busy ? (
+          <p className="center">正在加载…</p>
+        ) : (
+          !error &&
+          page &&
+          (!page.items.length ? (
+            <div className="empty">
+              <ListChecks />
+              <h2>暂无{view === "all" ? "" : views[view]}任务</h2>
+              <p>开启自动分类，或在收件箱中把邮件加入任务中心。</p>
+            </div>
+          ) : (
+            page.next && (
+              <button
+                className="more"
+                onClick={() => go({ tick, before: page.next! })}
+              >
+                加载更多
+              </button>
+            )
+          ))
+        )}
+      </div>
+      {modal === "rules" ? (
+        <Rules api={api} mailbox={mailbox} close={() => open(undefined)} />
+      ) : (
+        modal && (
+          <TaskDialog
+            api={api}
+            task={modal}
+            agents={agents}
+            close={() => open(undefined)}
+            changed={() => {
+              open(undefined);
+              reset();
+            }}
+          />
+        )
+      )}
+    </>
+  );
+}
