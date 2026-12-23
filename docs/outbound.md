@@ -54,7 +54,7 @@ CLI 用 `node dist/cli.mjs` 加表中参数。REST 使用 Bearer Agent 密钥和
 
 ## 独立 Worker 的真实发送配置
 
-先备份目标 D1 并核对 Worker 和数据库归属。按[部署说明](deployment.md)应用 `0003_outbox.sql`，已有密钥保持 `none`，历史邮件缺少原始会话信息时仅可阅读。无需变更现有邮箱路由或 MX。预览版未包含任何实际凭据。
+先备份目标 D1 并核对 Worker 和数据库归属。按[部署说明](deployment.md)应用 `0003_outbox.sql`，已有密钥保持 `none`，历史邮件缺少原始会话信息时仅可阅读。无需变更现有邮箱路由或 MX。开源包不包含任何实际凭据。
 
 在 Resend 验证专用发件域名，创建仅限该域的发信密钥。只在目标 Worker 配置以下两项。[Resend 发信接口](https://resend.com/docs/api-reference/emails/send-email)
 

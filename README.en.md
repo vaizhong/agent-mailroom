@@ -2,17 +2,19 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom)
 
-[中文](README.md) · [V1.5.0 release notes](https://github.com/vaizhong/agent-mailroom/releases/tag/v1.5.0) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
+[中文](README.md) · [V2.0.0 release notes](https://github.com/vaizhong/agent-mailroom/releases/tag/v2.0.0) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
 
 A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
 
-## V2.0 local preview
+## V2.0 · Agent drafts and human review
 
-On this branch run `npm ci` and `node scripts/start.mjs --demo --preview`. Open [the preview](http://127.0.0.1:8800/), sign in with `.mailroom/preview-v2/admin-token` and open **发信审批**. Review the two sample drafts and simulate approval or return one for revision. The deployment button targets the default GitHub branch.
+To try V2.0 locally, run `npm ci` and `node scripts/start.mjs --demo --preview`. Open [the preview](http://127.0.0.1:8800/), sign in with `.mailroom/preview-v2/admin-token` and open **发信审批**. Review the two sample drafts and simulate approval or return one for revision. The Cloudflare button deploys the default branch with outbound delivery disabled.
 
 Grant `outbound: "reply"` or `"compose"` only to agents with read access. Existing keys default to `"none"`. Agents can submit a single-recipient text draft, track its status and withdraw it while pending. Only an administrator can approve, reject or retry. Messages received before the upgrade lack threading headers. Actual sending requires a dedicated Worker with `RESEND_API_KEY` and an exact address allowlist in `OUTBOUND_FROM`. See the [outbound guide](docs/outbound.md).
 
-## V1.5 inbound features
+When upgrading from V1.5, back up D1, keep your Worker and database bindings and apply `0003_outbox.sql` with the usual deployment workflow. Issue a new key and restart MCP to enable `message_reply` or `message_compose`. Use `outbox_get` to track a decision. A `sent` status means the provider accepted the message. Check actual delivery separately.
+
+## Incoming mail and notifications
 
 - **Attachment access** requires both per-mailbox retention and a separate agent grant. Try asking an agent with **正文和附件** to summarize `feedback.txt` from the **Feedback notes** demo message.
 - **Signed Webhooks** deliver a minimal event to an HTTPS receiver. Use `verifyWebhook` from the SDK and deduplicate the signed message ID. The console shows the latest ten deliveries per mailbox.

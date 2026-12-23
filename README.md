@@ -2,15 +2,15 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom)
 
-[English](README.en.md) · [V1.5.0 发布说明](https://github.com/vaizhong/agent-mailroom/releases/tag/v1.5.0) · [接入参考](docs/integration.md) · [部署与维护](docs/deployment.md) · [Apache-2.0](LICENSE)
+[English](README.en.md) · [V2.0.0 发布说明](https://github.com/vaizhong/agent-mailroom/releases/tag/v2.0.0) · [接入参考](docs/integration.md) · [部署与维护](docs/deployment.md) · [Apache-2.0](LICENSE)
 
 给 AI Agent 使用的自托管域名邮箱。把客服邮箱授权给客服助手，让财务邮件留在财务邮箱。你可以在网页里查看收件、签发限时密钥、检查访问记录和撤销授权。
 
 Cloudflare Email Routing 把指定地址的邮件交给 Worker，D1 保存邮件头、纯文本和 Markdown。Agent 在本机通过 MCP stdio 连接，也可以直接使用 REST、TypeScript 或 CLI。收件无需 Gmail 或模型供应商密钥。真实发信通过 Resend 单独配置。
 
-## V2.0 本地预览 · 人工审批发信
+## V2.0 · Agent 拟稿与人工审批
 
-在本分支运行 `npm ci` 后执行 `node scripts/start.mjs --demo --preview`。打开 [本地预览](http://127.0.0.1:8800/)，用 `.mailroom/preview-v2/admin-token` 登录，进入 **发信审批**。队列中有一封新邮件和一封回复，可直接模拟批准或退回。预览数据独立，页面顶部部署按钮仍指向 GitHub 默认分支。
+在项目目录运行 `npm ci` 后执行 `node scripts/start.mjs --demo --preview`。打开 [本地预览](http://127.0.0.1:8800/)，用 `.mailroom/preview-v2/admin-token` 登录，进入 **发信审批**。队列中有一封新邮件和一封回复，可直接模拟批准或退回。预览使用独立的本地数据，不会投递邮件。上方按钮可将 V2.0 部署到你自己的 Cloudflare 账号，部署后发信默认关闭。
 
 - **Agent 拟稿**。新建 Agent 时选择正文读取权限，按需允许提交回复或同时允许新邮件。旧密钥保持原有权限。
 - **管理员逐封核对**。查看收发地址、主题、全文和原邮件。批准后再次确认，或写明原因退回。Agent 可以查进度、读取意见和撤回待审稿。
@@ -18,7 +18,17 @@ Cloudflare Email Routing 把指定地址的邮件交给 Worker，D1 保存邮件
 
 [查看 V2.0 接入示例、升级说明和重试规则](docs/outbound.md)
 
-## V1.5 收件功能
+**从 V1.5 升级**。先备份 D1，保留原 Worker 配置与数据库绑定，按原部署方式应用 `0003_outbox.sql`。旧密钥默认关闭拟稿权限。升级前保存的邮件缺少会话标识，仍可阅读。给 Agent 新签密钥后重启 MCP 客户端。
+
+### 让 Agent 回复第一封邮件
+
+演示模式中新建一个可读正文且「仅提交回复」的 Agent，授权 `support@example.test`。用下方接入向导连接后，可以这样交代任务。
+
+> 找到 Alex 询问会议改期的邮件，拟一封回复，告诉对方周五 10:00 UTC 可以。提交给我审批，报告收件地址和草稿 ID。
+
+Agent 调用 `message_reply` 提交待审稿。管理员在「发信审批」查看原信、回复正文和最终地址。Agent 可用 `outbox_get` 查询结果。只有服务商确认接收后才会标记 `sent`，送达需另行核实。
+
+## 收件、附件和事件通知
 
 | 想做什么 | 如何启用 |
 | --- | --- |
@@ -82,7 +92,7 @@ node setup.mjs deploy
 
 ## 能力与边界
 
-| 能力 | V2.0 预览 |
+| 能力 | V2.0 |
 | --- | --- |
 | 邮箱隔离 | 按实际投递地址归箱，每个 Agent 可授权 1 至 32 个邮箱，密钥 1 至 365 天有效 |
 | MCP 工具 | 列邮箱、列邮件、搜索、读正文、短时等待。仅邮件头权限隐藏正文工具，单独授权后支持分段读取文本附件 |
