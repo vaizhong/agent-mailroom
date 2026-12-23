@@ -152,6 +152,8 @@ test("competing agents, handoff, scoped reply, review lock, completion and audit
   await assert.rejects(legacy.api.reply(reply), { status: 409 });
   const draft = await next.api.reply(reply);
   assert.equal(draft.state, "pending");
+  assert.equal((await admin.task(mailbox, first)).pending, draft.id);
+  assert.ok(!("pending" in (await next.api.task(mailbox, first))));
   assert.equal((await next.api.reply(reply)).id, draft.id);
   await assert.rejects(next.api.reply({ ...reply, requestId: "dupe" }), {
     status: 409,
@@ -177,6 +179,7 @@ test("competing agents, handoff, scoped reply, review lock, completion and audit
     ).state,
     "simulated",
   );
+  assert.equal((await admin.task(mailbox, first)).pending, null);
   const done = await next.api.changeTask(finish);
   assert.equal(done.state, "done");
   assert.equal(

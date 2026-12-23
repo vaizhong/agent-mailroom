@@ -187,3 +187,16 @@ dialog:has(.review) {
     gap: 5px 10px;
   }
 }
+
+@media (max-width: 760px) {
+  .review-actions.first-step {
+    position: sticky;
+    bottom: -16px;
+    background: #fff;
+    padding: 10px 0 12px;
+    border-top: 1px solid var(--line);
+  }
+  .review-actions button {
+    padding-inline: 12px;
+  }
+}

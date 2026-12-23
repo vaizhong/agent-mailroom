@@ -165,7 +165,15 @@ export function Outbox({
         </div>
       )}
       {selected && (
-        <Review jump={jump} api={api} id={selected} finish={finish} />
+        <Review
+          jump={(t) => {
+            open(undefined);
+            jump(t);
+          }}
+          api={api}
+          id={selected}
+          finish={finish}
+        />
       )}
     </>
   );
@@ -349,7 +357,13 @@ export function Review({
                       />
                     </label>
                   ) : (
-                    <p className="confirm-to">
+                    <p
+                      className="confirm-to"
+                      tabIndex={-1}
+                      ref={(el) => {
+                        if (el) el.scrollIntoView({ block: "nearest" });
+                      }}
+                    >
                       {demo ? "确认模拟发送给 " : "确认通过 Resend 发送给 "}
                       <strong>{draft.to}</strong>？
                     </p>
@@ -374,7 +388,7 @@ export function Review({
                   </div>
                 </>
               ) : (
-                <div className="review-actions">
+                <div className="review-actions first-step">
                   {draft.state === "pending" && (
                     <button className="danger" onClick={() => choose("reject")}>
                       <Undo2 />

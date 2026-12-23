@@ -107,10 +107,12 @@ if (demo) {
   }
   const { seedDrafts } = await import("./demo-outbox.mjs");
   await seedDrafts({ db, origin, token }, sample);
-  if (collaboration) {
+  // Preserve existing demo data and rules when upgrading an older local instance.
+  const freshDemo = !preview && !collaboration && !!created;
+  if (collaboration || freshDemo) {
     const { seedTasks } = await import("./demo-tasks.mjs");
     await seedTasks({ origin, token }, sample);
-    if (mailboxDemo) {
+    if (mailboxDemo || freshDemo) {
       const { seedMailbox } = await import("./demo-mailbox.mjs");
       await seedMailbox({ origin, token, db }, sample);
     }

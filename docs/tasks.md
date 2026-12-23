@@ -1,4 +1,4 @@
-# V2.1 预览 · 多 Agent 协作
+# 多 Agent 协作
 
 ## 本地体验
 
@@ -50,4 +50,4 @@ if (first) {
 - `GET /v1/tasks/rules?mailbox=...` 仅管理员可用。用 POST 保存同一结构的 `enabled`、`revision` 和 `rules`。每条规则如 `{"field":"subject","contains":"shipping","category":"物流"}`，字段也可用 `sender`。
 - HTTP 409 时重新读取状态和负责人。待审或发送中的回复会阻止交接与完成。不要重复创建草稿。投递结果不明时先核对服务商记录。详见[审批与重试](outbound.md)。
 
-从 V2.0 升级时先备份目标 D1，按[部署说明](deployment.md)应用 `0004_collaboration.sql` 后再更新 Worker。无需更换 MX、邮件路由和发信配置。
+从 V2.0 升级时先备份目标 D1，按[部署说明](deployment.md)按顺序应用 `0004_collaboration.sql`、`0005_mailbox.sql` 和 `0006_console_sessions.sql` 后再更新 Worker。无需更换 MX、邮件路由和发信配置。

@@ -43,7 +43,7 @@ export function createServer(
   tasks = false,
 ) {
   const server = new McpServer(
-    { name: "agent-mailroom", version: "2.2.0-preview.1" },
+    { name: "agent-mailroom", version: "2.2.0" },
     { instructions },
   );
   server.registerTool(

@@ -4,6 +4,7 @@ import {
   ArchiveRestore,
   ArrowLeft,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Mail,
   MailOpen,
@@ -107,6 +108,7 @@ function Letter({
   item,
   mailbox,
   initial,
+  shortcut,
   task,
   review,
   busy,
@@ -115,14 +117,27 @@ function Letter({
   item: MailEntry;
   mailbox: string;
   initial: boolean;
+  shortcut: boolean;
   task: () => void;
   review: () => void;
   busy: boolean;
 }) {
   const [expanded, toggle] = useState(initial);
+  const article = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (
+      initial &&
+      article.current &&
+      article.current.getBoundingClientRect().top > window.innerHeight * 0.7
+    )
+      article.current.scrollIntoView({ block: "start" });
+  }, [initial]);
   const incoming = item.state === "received";
   return (
-    <article className={"letter " + (incoming ? "received" : "outgoing")}>
+    <article
+      ref={article}
+      className={"letter " + (incoming ? "received" : "outgoing")}
+    >
       <button
         aria-expanded={expanded}
         className="letter-head"
@@ -136,6 +151,7 @@ function Letter({
           <small>
             {incoming ? "收到" : labels[item.state as keyof typeof labels]} ·{" "}
             {stamp(item.at)}
+            {item.task && <ClipboardCheck />}
             {item.files && <Paperclip />}
           </small>
         </span>
@@ -146,11 +162,11 @@ function Letter({
           {incoming ? (
             <Incoming api={api} mailbox={mailbox} id={item.id} />
           ) : (
-            <Outgoing api={api} id={item.id} />
+            <Outgoing key={item.state} api={api} id={item.id} />
           )}
         </div>
       )}
-      {(expanded || item.task || item.state === "pending") && (
+      {expanded && !shortcut && (
         <footer>
           {incoming ? (
             <button disabled={busy} onClick={task}>
@@ -182,6 +198,9 @@ export function ConversationView({
   refresh,
   updateList,
   tick,
+  step,
+  position = -1,
+  length = 0,
 }: {
   api: ConsoleApi;
   agents: Agent[];
@@ -192,6 +211,9 @@ export function ConversationView({
   refresh: () => void;
   updateList: (flags: MailFlags) => void;
   tick: number;
+  step?: (direction: number) => void;
+  position?: number;
+  length?: number;
 }) {
   const { id, mailbox } = target;
   const [data, set] = useState<ThreadDetail>();
@@ -240,6 +262,11 @@ export function ConversationView({
     bump((n) => n + 1);
     refresh();
   }
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => notify(""), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
   async function change(action: MailAction) {
     if (!data || busy) return;
     wait(true);
@@ -312,14 +339,36 @@ export function ConversationView({
       wait(false);
     }
   }
+  const pending = data?.items.find((item) => item.state === "pending");
+  const recentTask = data?.items.find((item) => item.task);
   const current = data?.items.find((i) => i.id === id) ?? data?.items[0];
   return (
     <section className="conversation" aria-label="会话详情">
       <div className="thread-actions">
         <button onClick={back} title="返回列表" className="thread-back">
           <ArrowLeft />
-          {origin ?? "列表"}
+          <span>{origin ?? "列表"}</span>
         </button>
+        {step && position >= 0 && (
+          <div className="thread-step">
+            <button
+              title="上一会话 (K)"
+              aria-label="上一会话"
+              disabled={position === 0}
+              onClick={() => step(-1)}
+            >
+              <ChevronLeft />
+            </button>
+            <button
+              title="下一会话 (J)"
+              aria-label="下一会话"
+              disabled={position === length - 1}
+              onClick={() => step(1)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        )}
         {data && (
           <>
             <button
@@ -373,13 +422,35 @@ export function ConversationView({
       {data && current ? (
         <div className="timeline">
           <h2 dir="auto">{current.subject}</h2>
-          {data.labels.length > 0 && (
-            <div className="tag-list">
-              {data.labels.map((t) => (
-                <button key={t} onClick={() => open("labels")}>
-                  {t}
+          {(pending || recentTask || data.labels.length > 0) && (
+            <div className="thread-shortcuts">
+              {pending && (
+                <button
+                  className="primary"
+                  onClick={() => open({ type: "draft", id: pending.id })}
+                >
+                  <Send />
+                  审阅草稿
                 </button>
-              ))}
+              )}
+              {recentTask && (
+                <button
+                  className="outline"
+                  onClick={() => open({ type: "task", id: recentTask.id })}
+                >
+                  <ClipboardCheck />
+                  最近任务
+                </button>
+              )}
+              {data.labels.length > 0 && (
+                <div className="tag-list">
+                  {data.labels.map((t) => (
+                    <button key={t} onClick={() => open("labels")}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           {data.items.map((item) => (
@@ -389,7 +460,8 @@ export function ConversationView({
               mailbox={mailbox}
               item={item}
               busy={busy}
-              initial={item.id === current.id || item.id === data.items[0].id}
+              initial={item.id === current.id}
+              shortcut={item.id === pending?.id || item.id === recentTask?.id}
               task={() => task(item)}
               review={() => open({ type: "draft", id: item.id })}
             />
@@ -418,7 +490,10 @@ export function ConversationView({
           agents={agents}
           task={{ mailbox, id: modal.id }}
           close={() => open(undefined)}
-          changed={sync}
+          changed={() => {
+            notify("任务与审批状态已更新");
+            sync();
+          }}
         />
       ) : typeof modal === "object" && modal.type === "draft" ? (
         <Review

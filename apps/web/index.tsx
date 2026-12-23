@@ -1,19 +1,22 @@
 import "./style.css";
-import { useEffect, useState, type FormEvent } from "react";
+import { Brand, SignIn, lastBox } from "./login";
+import { matchingBoxes } from "./mailbox-picker";
+import { ConversationView } from "./conversation";
+import "./navigation.css";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowRight,
+  Ellipsis,
+  ArrowLeft,
   ArrowUpRight,
   Bot,
   Check,
   ListChecks,
-  CircleHelp,
   CodeXml,
   Copy,
   Inbox,
   KeyRound,
   LogOut,
-  Mail,
   Plus,
   RefreshCw,
   ScrollText,
@@ -39,73 +42,6 @@ const pages = {
   connect: { label: "接入指南", icon: CodeXml },
 };
 type Page = keyof typeof pages;
-function Brand() {
-  return (
-    <div className="brand">
-      <span>
-        <Mail />
-      </span>
-      Agent Mailroom
-    </div>
-  );
-}
-function Login({ enter }: { enter: (api: ConsoleApi) => void }) {
-  const [busy, wait] = useState(false);
-  const [error, fail] = useState("");
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    wait(true);
-    const api = new ConsoleApi(
-      location.origin,
-      String(new FormData(e.currentTarget).get("token")).trim(),
-    );
-    try {
-      if ((await api.me()).scope !== "admin")
-        fail("请使用管理员令牌登录控制台");
-      else enter(api);
-    } catch (err) {
-      fail(describe(err));
-    } finally {
-      wait(false);
-    }
-  }
-  return (
-    <main className="login">
-      <form className="card stack" onSubmit={submit}>
-        <Brand />
-        <h1>登录管理控制台</h1>
-        <label>
-          管理员令牌
-          <input
-            autoFocus
-            type="password"
-            name="token"
-            placeholder="ADMIN_TOKEN"
-            required
-            autoComplete="current-password"
-          />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy} className="primary">
-          {busy ? "正在验证…" : "进入控制台"}
-          <ArrowRight />
-        </button>
-        <details>
-          <summary>
-            <CircleHelp />
-            在哪找到令牌？
-          </summary>
-          <p>
-            本地启动时，终端会打印令牌文件位置。命令行云部署请查看
-            .mailroom/production.secrets.json。按钮部署请使用配置时填写的
-            ADMIN_TOKEN。
-          </p>
-        </details>
-      </form>
-    </main>
-  );
-}
-
 function Boxes({
   boxes,
   api,
@@ -117,9 +53,22 @@ function Boxes({
 }) {
   const [settings, configure] = useState<string>();
   const [copied, set] = useState("");
+  const [query, search] = useState("");
+  const visible = matchingBoxes(boxes, query);
   return (
     <div className="panel">
-      {boxes.map((b) => (
+      <div className="manage-query">
+        <input
+          type="search"
+          aria-label="搜索邮箱"
+          placeholder="搜索地址或邮箱名称"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        <small>{visible.length} 个邮箱</small>
+      </div>
+      {!visible.length && <p className="center">没有匹配的邮箱</p>}
+      {visible.map((b) => (
         <div key={b.address} className="record box">
           <button className="identity" onClick={() => open(b)}>
             <span className="glyph">
@@ -244,41 +193,47 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   const [tab, change] = useState<Page>("boxes");
   const [manage, settings] = useState(false);
   const [target, focus] = useState<MailTarget>();
-  const [origin, returnTo] = useState<Page>();
-  const [box, open] = useState<string>();
+  const [more, menu] = useState(false);
+  const [box, open] = useState(() => sessionStorage.getItem(lastBox) ?? "");
   function selectThread(next?: MailTarget) {
-    if (next && !target && window.matchMedia("(max-width:760px)").matches) {
+    if (next && !target && !history.state?.mail)
       history.pushState({ mail: true }, "");
-    }
     if (!next && history.state?.mail) history.replaceState(null, "");
     focus(next);
   }
   useEffect(() => {
     function pop() {
-      if (target && !history.state?.mail) leaveThread();
+      if (target && !history.state?.mail) focus(undefined);
+    }
+    function escape(e: KeyboardEvent) {
+      if (
+        e.key === "Escape" &&
+        target &&
+        !document.querySelector("dialog[open]")
+      )
+        leaveThread();
     }
     window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
-  }, [target, origin]);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("popstate", pop);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [target]);
   function jump(item: MailTarget) {
-    returnTo(tab);
-    change("boxes");
-    settings(false);
-    open(item.mailbox);
     selectThread({ mailbox: item.mailbox, id: item.id });
   }
   function leaveThread() {
-    if (history.state?.mail) {
-      history.back();
-      return;
-    }
-    focus(undefined);
-    if (origin) {
-      change(origin);
-      returnTo(undefined);
-      if (origin === "outbox") refreshQueue((t) => t + 1);
-      else reload();
-    }
+    if (history.state?.mail) history.back();
+    else focus(undefined);
+  }
+  function navigate(page: Page) {
+    menu(false);
+    settings(false);
+    selectThread(undefined);
+    change(page);
+    if (page === "outbox") refreshQueue((t) => t + 1);
+    if (page === "events" || page === "agents" || page === "tasks") reload();
   }
   const [data, set] = useState<{
     boxes: Mailbox[];
@@ -292,7 +247,11 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   const reload = () => refresh((t) => t + 1);
   useEffect(() => {
     let active = true;
-    Promise.all([api.mailboxes(), api.agents(), api.events()])
+    Promise.all([
+      api.mailboxes(),
+      api.agents(),
+      tab === "events" ? api.events() : [],
+    ])
       .then(([boxes, agents, events]) => {
         if (active) {
           set({ boxes, agents, events });
@@ -323,9 +282,17 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
       (a, b) => (!a || (a.latest ?? 0) < (b.latest ?? 0) ? b : a),
       undefined,
     );
+  useEffect(() => {
+    if (active?.address) {
+      open(active.address);
+      sessionStorage.setItem(lastBox, active.address);
+    }
+  }, [active?.address]);
+  const linked = tab !== "boxes" && target;
+  const secondary: Page[] = ["agents", "events", "connect"];
   return (
     <div className={mailView ? "shell mail-shell" : "shell"}>
-      <aside>
+      <aside inert={!!linked}>
         <Brand />
         <div className="section">工作空间</div>
         <nav>
@@ -335,14 +302,8 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
               <button
                 key={key}
                 aria-current={tab === key ? "page" : undefined}
-                onClick={() => {
-                  change(key);
-                  focus(undefined);
-                  returnTo(undefined);
-                  settings(false);
-                  if (key === "outbox") refreshQueue((t) => t + 1);
-                  else reload();
-                }}
+                className={secondary.includes(key) ? "secondary-nav" : ""}
+                onClick={() => navigate(key)}
               >
                 <Icon />
                 {pages[key].label}
@@ -352,6 +313,14 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
               </button>
             );
           })}
+          <button
+            className="mobile-more"
+            aria-current={secondary.includes(tab) ? "page" : undefined}
+            onClick={() => menu(true)}
+          >
+            <Ellipsis />
+            更多
+          </button>
         </nav>
         <button className="logout" onClick={exit}>
           <LogOut />
@@ -370,43 +339,42 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
           </button>
         </div>
         <section className="content">
-          {mailView && active && data ? (
-            <MailboxView
-              key={active.address}
-              api={api}
-              boxes={data.boxes}
-              box={active}
-              agents={data.agents}
-              selectBox={(address) => {
-                open(address);
-                focus(undefined);
-                returnTo(undefined);
-              }}
-              target={target}
-              leave={leaveThread}
-              select={(next) => {
-                returnTo(undefined);
-                selectThread(next);
-              }}
-              origin={
-                origin === "tasks"
-                  ? "任务中心"
-                  : origin === "outbox"
-                    ? "发信审批"
-                    : undefined
-              }
-              manage={() => {
-                focus(undefined);
-                returnTo(undefined);
-                settings(true);
-                reload();
-              }}
-            />
-          ) : (
-            <>
+          {active && data && (
+            <div className="mail-container" hidden={!mailView}>
+              <MailboxView
+                key={active.address}
+                visible={mailView}
+                api={api}
+                boxes={data.boxes}
+                box={active}
+                agents={data.agents}
+                selectBox={(address) => {
+                  open(address);
+                  selectThread(undefined);
+                }}
+                target={mailView ? target : undefined}
+                leave={leaveThread}
+                select={selectThread}
+                manage={() => {
+                  selectThread(undefined);
+                  settings(true);
+                  reload();
+                }}
+              />
+            </div>
+          )}
+          {!mailView && (
+            <div inert={!!linked}>
               <header className="title">
                 {tab === "boxes" && manage && (
-                  <button onClick={() => settings(false)}>返回邮件</button>
+                  <button
+                    aria-label="返回邮件"
+                    className="back-mail"
+                    onClick={() => settings(false)}
+                  >
+                    <ArrowLeft />
+                    <span>返回邮件</span>
+                  </button>
                 )}
                 <h1>{tab === "boxes" ? "邮箱管理" : pages[tab].label}</h1>
                 {tab !== "connect" && (
@@ -440,6 +408,8 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
               ) : tab === "tasks" ? (
                 <TaskCenter
                   jump={jump}
+                  mailbox={active?.address}
+                  select={open}
                   api={api}
                   boxes={data.boxes}
                   agents={data.agents}
@@ -477,10 +447,53 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
               ) : (
                 <Events events={data.events} agents={data.agents} />
               )}
-            </>
+            </div>
+          )}
+          {linked && data && (
+            <div className="linked-thread">
+              <ConversationView
+                key={linked.id}
+                api={api}
+                agents={data.agents}
+                target={linked}
+                options={[]}
+                back={leaveThread}
+                origin={pages[tab].label}
+                refresh={() => {
+                  if (tab === "outbox") refreshQueue((n) => n + 1);
+                  else reload();
+                }}
+                updateList={() => {}}
+                tick={0}
+              />
+            </div>
           )}
         </section>
       </main>
+      {more && (
+        <Modal title="更多" close={() => menu(false)}>
+          <div className="extra-links">
+            {secondary.map((key) => {
+              const Icon = pages[key].icon;
+              return (
+                <button key={key} onClick={() => navigate(key)}>
+                  <Icon />
+                  {pages[key].label}
+                </button>
+              );
+            })}
+            <button
+              onClick={() => {
+                menu(false);
+                exit();
+              }}
+            >
+              <LogOut />
+              退出登录
+            </button>
+          </div>
+        </Modal>
+      )}
       {typeof modal === "string" && (
         <NewItem
           boxes={data?.boxes ?? []}
@@ -517,12 +530,6 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     </div>
   );
 }
-function App() {
-  const [api, set] = useState<ConsoleApi>();
-  return api ? (
-    <Console api={api} exit={() => set(undefined)} />
-  ) : (
-    <Login enter={set} />
-  );
-}
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <SignIn>{(api, exit) => <Console api={api} exit={exit} />}</SignIn>,
+);

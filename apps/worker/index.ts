@@ -1,3 +1,4 @@
+import { consoleActor, session } from "./session";
 import { workspace } from "./workspace";
 import { tasks } from "./tasks";
 import { outbox } from "./outbox";
@@ -20,13 +21,18 @@ function json(data: unknown, status = 200) {
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
-    if (url.pathname === "/v1/health")
-      return json({ version: "2.2.0-preview.1" });
+    if (url.pathname === "/v1/health") return json({ version: "2.2.0" });
     try {
       if (!url.pathname.startsWith("/v1/"))
         throw new Problem(404, "Unknown endpoint");
       const path = url.pathname.slice(3);
-      const actor = await authorize(request, env);
+      if (path === "/session") return await session(request, env);
+      const useSession =
+        !request.headers.has("Authorization") &&
+        request.headers.has("X-Mailroom-Console");
+      const actor = useSession
+        ? await consoleActor(request, env)
+        : await authorize(request, env);
       if (path === "/threads" || path.startsWith("/threads/"))
         return json(await workspace(env.DB, actor, request, path));
       if (/^\/tasks(?:\/|$)/.test(path))

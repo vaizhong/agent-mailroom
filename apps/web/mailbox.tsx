@@ -1,3 +1,4 @@
+import { MailboxPicker } from "./mailbox-picker";
 import "./mailbox.css";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -108,7 +109,7 @@ export function MailboxView({
   target,
   leave,
   select,
-  origin,
+  visible,
   manage,
 }: {
   api: ConsoleApi;
@@ -119,11 +120,11 @@ export function MailboxView({
   target?: MailTarget;
   leave: () => void;
   select: (target: MailTarget | undefined) => void;
-  origin?: string;
+  visible: boolean;
   manage: () => void;
 }) {
   const mailbox = box.address;
-  const [folder, choose] = useState<Folder>(origin ? "all" : "inbox");
+  const [folder, choose] = useState<Folder>("inbox");
   const [label, tag] = useState("");
   const [input, type] = useState("");
   const [q, search] = useState("");
@@ -133,6 +134,8 @@ export function MailboxView({
   const [tick, refreshDetail] = useState(0);
   const [before, older] = useState<string>();
   const [busy, wait] = useState(false);
+  const previous = useRef<Folder>("inbox");
+  const last = useRef<string | undefined>(undefined);
   const list = useRef<HTMLDivElement>(null);
   const selected = useRef(target);
   selected.current = target;
@@ -145,6 +148,7 @@ export function MailboxView({
     refreshDetail((n) => n + 1);
   }
   function filter(next: Folder, name = "", word = "") {
+    if (!q && word) previous.current = folder;
     choose(next);
     tag(name);
     type(word);
@@ -181,7 +185,7 @@ export function MailboxView({
     return () => c.abort();
   }, [api, mailbox, folder, q, label, before, version]);
   useEffect(() => {
-    let last: string | undefined;
+    if (!visible) return;
     const controller = new AbortController();
     async function poll() {
       if (document.hidden) return;
@@ -191,9 +195,9 @@ export function MailboxView({
           { mailbox },
           controller.signal,
         );
-        if (last !== undefined && latest !== last && !controller.signal.aborted)
-          reload();
-        last = latest;
+        if (controller.signal.aborted) return;
+        if (last.current !== undefined && latest !== last.current) reload();
+        last.current = latest;
       } catch {
         /* Keep the current reading position during transient network outages. */
       }
@@ -206,33 +210,13 @@ export function MailboxView({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, [api, mailbox]);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (
-        document.querySelector("dialog[open]") ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLSelectElement ||
-        e.target instanceof HTMLTextAreaElement
-      )
-        return;
-      if (e.key === "Escape" && target) leave();
-      if (e.key === "/" && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        document.getElementById("mail-search")?.focus();
-      }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [leave, target]);
+  }, [api, mailbox, visible]);
   function patch(id: string, flags: MailFlags) {
     set(
       (p) =>
         p && {
           ...p,
-          items: p.items
-            .map((t) => (t.id === id ? { ...t, ...flags } : t))
-            .filter((t) => folder !== "unread" || t.unread),
+          items: p.items.map((t) => (t.id === id ? { ...t, ...flags } : t)),
         },
     );
   }
@@ -248,20 +232,49 @@ export function MailboxView({
       fail(describe(e));
     }
   }
+  // Keep the open item navigable while automatic read receipts arrive.
+  const rows = (page?.items ?? []).filter(
+    (t) => folder !== "unread" || t.unread || t.id === target?.id,
+  );
+  const index = rows.findIndex((r) => r.id === target?.id);
+  function step(direction: number) {
+    const item = rows[index + direction];
+    if (!item || index < 0) return;
+    select({ mailbox, id: item.id });
+    list.current
+      ?.querySelectorAll(".mail-row")
+      [index + direction]?.scrollIntoView({ block: "nearest" });
+  }
+  useEffect(() => {
+    if (!visible) return;
+    const move = (e: KeyboardEvent) => {
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (e.key === "/") {
+        e.preventDefault();
+        document.getElementById("mail-search")?.focus();
+      }
+      if (e.key === "j" || e.key === "k") {
+        e.preventDefault();
+        if (!target && rows[0]) select({ mailbox, id: rows[0].id });
+        else step(e.key === "j" ? 1 : -1);
+      }
+    };
+    window.addEventListener("keydown", move);
+    return () => window.removeEventListener("keydown", move);
+  }, [target, visible, page, folder]);
   return (
     <div className={"mail-layout" + (target ? " reading" : "")}>
       <header className="mail-head">
-        <select
-          value={mailbox}
-          onChange={(e) => selectBox(e.target.value)}
-          aria-label="切换邮箱"
-        >
-          {boxes.map((b) => (
-            <option key={b.address} value={b.address}>
-              {b.address}
-            </option>
-          ))}
-        </select>
+        <MailboxPicker boxes={boxes} value={mailbox} select={selectBox} />
         <button onClick={manage} title="管理邮箱">
           <Settings2 />
           <span>管理邮箱</span>
@@ -270,7 +283,12 @@ export function MailboxView({
           className="mail-search"
           onSubmit={(e) => {
             e.preventDefault();
-            filter(input.trim() ? "all" : "inbox", "", input.trim());
+            filter(
+              input.trim() || label ? "all" : q ? previous.current : folder,
+              label,
+              input.trim(),
+            );
+            document.getElementById("mail-search")?.blur();
           }}
         >
           <button aria-label="搜索邮件">
@@ -289,7 +307,9 @@ export function MailboxView({
             <button
               type="button"
               title="清除搜索"
-              onClick={() => filter("inbox")}
+              onClick={() =>
+                filter(label ? "all" : q ? previous.current : folder, label)
+              }
             >
               <X />
             </button>
@@ -372,14 +392,18 @@ export function MailboxView({
         <div className="mail-list" ref={list}>
           {(q || label) && (
             <div className="search-summary">
-              <span>{label ? "标签 · " + label : "搜索 · " + q}</span>
+              <span>
+                {[label && "标签 · " + label, q && "搜索 · " + q]
+                  .filter(Boolean)
+                  .join(" / ")}
+              </span>
               <button title="返回收件箱" onClick={() => filter("inbox")}>
                 <X />
               </button>
             </div>
           )}
           {error && <p role="alert">{error}</p>}
-          {page?.items.map((item) => (
+          {rows.map((item) => (
             <Row
               key={item.id}
               item={item}
@@ -390,7 +414,7 @@ export function MailboxView({
           ))}
           {busy ? (
             <p className="center">加载中…</p>
-          ) : page && !page.items.length ? (
+          ) : page && !rows.length && !page.next ? (
             <div className="empty">
               <Inbox />
               {q || label ? "未找到匹配的会话" : "这里还没有邮件"}
@@ -414,13 +438,19 @@ export function MailboxView({
             updateList={(flags) => patch(target.id, flags)}
             tick={tick}
             back={leave}
-            origin={origin}
+            step={step}
+            position={index}
+            length={rows.length}
           />
         ) : (
           <div className="empty mail-placeholder">
             <MailOpen />
             <h2>选择一个会话</h2>
             <p>查看往来邮件、任务和审批记录</p>
+            <div className="key-hints">
+              <kbd>J</kbd>
+              <kbd>K</kbd> 切换会话 <kbd>/</kbd> 搜索
+            </div>
           </div>
         )}
       </div>

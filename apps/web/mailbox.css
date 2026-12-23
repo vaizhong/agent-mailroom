@@ -20,13 +20,6 @@
   gap: 10px;
   padding: 16px var(--pad) 12px;
 }
-.mail-head select {
-  width: min(30%, 320px);
-  font-weight: 600;
-  background: #f6f8fa;
-  border-color: #e4eaf0;
-  text-overflow: ellipsis;
-}
 .mail-head > button {
   color: #52647a;
   flex: none;
@@ -303,6 +296,7 @@
   margin-bottom: 14px;
 }
 .letter {
+  scroll-margin-top: 64px;
   background: white;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -402,10 +396,6 @@
     gap: 6px;
     padding-bottom: 2px;
   }
-  .mail-head select {
-    width: 100%;
-    padding: 7px 4px;
-  }
   .mail-search {
     grid-row: 2;
     grid-column: 1/-1;
@@ -495,5 +485,115 @@
     border: none;
     max-width: 108px;
     text-overflow: ellipsis;
+  }
+}
+
+.thread-step,
+.thread-shortcuts {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.thread-step {
+  margin-right: auto;
+}
+.thread-shortcuts {
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.thread-shortcuts button {
+  font-size: 13px;
+  padding: 7px 11px;
+  min-height: 38px;
+}
+.thread-actions .thread-back:has(+ .thread-step) {
+  margin-right: 0;
+}
+.thread-notice {
+  position: sticky;
+  top: 52px;
+  background: #f1faf6;
+  padding: 10px var(--pad);
+}
+@media (max-width: 760px) {
+  .thread-actions {
+    gap: 1px;
+    justify-content: space-between;
+    padding-inline: 5px;
+  }
+  .thread-step {
+    gap: 0;
+    margin-right: 0;
+  }
+  .thread-actions button {
+    padding-inline: 5px;
+    min-width: 42px;
+    min-height: 44px;
+  }
+  .thread-actions:has(.thread-step) .thread-back span {
+    display: none;
+  }
+  .thread-actions svg {
+    height: 19px;
+    width: 19px;
+  }
+  .thread-shortcuts button {
+    min-height: 42px;
+  }
+  .mail-peer time {
+    font-size: 11px;
+  }
+  .mail-open {
+    padding: 14px 14px 14px 20px;
+    gap: 3px;
+  }
+  .mail-open strong {
+    font-size: 15px;
+    padding-right: 33px;
+  }
+  .mail-peer b {
+    font-size: 14px;
+  }
+  .excerpt {
+    padding-right: 32px;
+  }
+  .row-star {
+    width: 42px;
+    min-height: 44px;
+    right: 1px;
+  }
+  .tag-list button {
+    min-height: 36px;
+  }
+}
+
+.letter-head[aria-expanded="false"] {
+  padding-block: 10px;
+}
+.letter-head[aria-expanded="false"] .avatar {
+  width: 30px;
+  height: 30px;
+}
+.thread-shortcuts .tag-list button {
+  min-height: 30px;
+  padding: 4px 8px;
+}
+@media (max-width: 760px) {
+  .more-folders {
+    appearance: none;
+    background: transparent;
+    text-align: center;
+    padding-inline: 6px;
+    min-width: 56px;
+    width: 100%;
+    max-width: 96px;
+    min-height: 42px;
+  }
+  .mail-folders {
+    grid-template-columns: 1.15fr 0.85fr 1.1fr 1.1fr minmax(52px, 1fr);
+  }
+  .mail-folders button {
+    padding-inline: 2px;
   }
 }

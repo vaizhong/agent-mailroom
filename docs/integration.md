@@ -1,6 +1,6 @@
 # Agent 接入参考
 
-[V2.0 拟稿、回复与发信审批](outbound.md) · [V1.5 附件权限、下载、Webhook 验签与重试](inbound.md)
+[会话邮箱和 message_thread](mailbox.md) · [任务协作](tasks.md) · [拟稿、回复与发信审批](outbound.md) · [V1.5 附件权限、下载、Webhook 验签与重试](inbound.md)
 
 ## MCP
 

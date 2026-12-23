@@ -1,0 +1,280 @@
+.login-token,
+.switch-search {
+  position: relative;
+}
+.login-token {
+  margin-top: -9px;
+}
+.login-token input {
+  padding-right: 46px;
+}
+.login-token button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  bottom: 2px;
+  color: var(--muted);
+}
+.login .check {
+  font-weight: 400;
+  padding: 0;
+}
+.login .card {
+  min-width: 0;
+}
+.login .brand {
+  margin-bottom: 4px;
+}
+.logout-retry {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  color: #842424;
+  background: #ffe9e9;
+}
+.mobile-more {
+  display: none;
+}
+.mail-container {
+  height: 100%;
+  min-height: 0;
+}
+.linked-thread {
+  position: fixed;
+  inset: 0;
+  background: #f7f9fc;
+  z-index: 5;
+  --pad: clamp(16px, 2vw, 32px);
+}
+.linked-thread .conversation {
+  height: 100%;
+  margin: auto;
+  max-width: 980px;
+}
+body:has(.linked-thread),
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.manage-query {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.manage-query input {
+  max-width: 460px;
+}
+.manage-query small {
+  white-space: nowrap;
+  margin-left: auto;
+}
+.mail-head .box-switch,
+.task-bar .box-switch {
+  min-width: 0;
+  width: min(32%, 360px);
+  justify-content: space-between;
+  background: #f5f7fa;
+  border: 1px solid #e4eaf0;
+  color: var(--ink);
+  height: 42px;
+}
+.task-bar .box-switch {
+  width: min(100%, 360px);
+  flex: 0 1 360px;
+}
+.box-switch b {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-weight: 600;
+}
+.box-switch svg {
+  color: var(--muted);
+}
+.box-switch:hover {
+  border-color: #aec6eb;
+}
+.switch-search input {
+  padding-left: 40px;
+}
+.switch-search svg {
+  position: absolute;
+  top: 13px;
+  left: 13px;
+  color: var(--muted);
+}
+.switch-list {
+  max-height: min(54dvh, 400px);
+  overflow: auto;
+  margin-top: 10px;
+}
+.switch-list button,
+.extra-links button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 46px;
+  padding: 10px 12px;
+  gap: 12px;
+}
+.switch-list button.highlight,
+.switch-list button:hover {
+  background: #f0f5fc;
+}
+.switch-list button[aria-current] {
+  color: var(--accent);
+}
+.switch-list button span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.switch-list b {
+  font-weight: 550;
+}
+.key-hints {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #627386;
+  margin-top: 15px;
+}
+kbd {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.key-hints kbd:last-child {
+  margin-left: 10px;
+}
+@media (max-width: 900px) {
+  .shell aside {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 0 4px env(safe-area-inset-bottom);
+    background: #fff;
+    border-top: 1px solid var(--line);
+    z-index: 2;
+  }
+  .shell:not(.mail-shell) .workspace {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .mail-shell:not(:has(.reading)) .workspace {
+    padding-bottom: calc(59px + env(safe-area-inset-bottom));
+  }
+  .shell aside .brand,
+  .shell .logout,
+  .shell nav .secondary-nav {
+    display: none;
+  }
+  .shell nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    margin: 0;
+  }
+  .shell nav button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 58px;
+    font-size: 12px;
+    padding: 6px 0;
+    color: #63738b;
+  }
+  .shell nav svg {
+    width: 20px;
+    height: 20px;
+  }
+  .shell nav button[aria-current],
+  .shell nav button[aria-current] svg {
+    color: var(--accent);
+    background: white;
+    font-weight: 650;
+  }
+  .shell nav button:active {
+    background: #edf4ff;
+  }
+  .extra-links button {
+    font-size: 16px;
+  }
+  .key-hints {
+    display: none;
+  }
+  dialog {
+    padding: 18px;
+  }
+  dialog > header {
+    position: sticky;
+    top: -18px;
+    padding: 6px 0;
+    background: white;
+    z-index: 2;
+  }
+  .title {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .title h1 {
+    font-size: 20px;
+  }
+  .title .primary {
+    padding-inline: 10px;
+  }
+  .title .back-mail {
+    padding: 0;
+    min-height: 40px;
+    min-width: 36px;
+  }
+  .back-mail span {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .mail-shell:has(.reading) .workspace {
+    padding-bottom: 59px;
+  }
+}
+@media (max-width: 760px) {
+  .mail-head .box-switch {
+    width: 100%;
+    background: white;
+    border-color: transparent;
+    padding-inline: 3px;
+    gap: 6px;
+    font-size: 15px;
+  }
+  .mail-head .box-switch svg:first-child {
+    color: var(--accent);
+  }
+  .task-bar .box-switch svg:first-child {
+    display: none;
+  }
+  .mail-head button {
+    min-height: 40px;
+  }
+  .login {
+    padding: 16px;
+  }
+  .login .card {
+    padding: 24px 20px;
+  }
+  .manage-query {
+    padding: 12px;
+  }
+  .switch-list button {
+    padding-inline: 6px;
+  }
+}

@@ -30,11 +30,11 @@ export class ApiError extends Error {
   }
 }
 
-export class Mailroom {
+export abstract class MailroomClient {
   private readonly origin: string;
-  readonly #key: string;
+  protected abstract authHeaders(): Record<string, string>;
 
-  constructor(endpoint: string, key: string) {
+  protected constructor(endpoint: string) {
     const url = new URL(endpoint);
     if (
       url.username ||
@@ -50,9 +50,7 @@ export class Mailroom {
     ) {
       throw new Error("Use an HTTPS origin or HTTP on loopback");
     }
-    if (!key) throw new Error("Set MAILROOM_KEY");
     this.origin = url.origin;
-    this.#key = key;
   }
 
   async request<T>(
@@ -78,7 +76,7 @@ export class Mailroom {
       redirect: "error",
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer " + this.#key,
+        ...this.authHeaders(),
       },
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
@@ -179,5 +177,17 @@ export class Mailroom {
       params,
       signal,
     );
+  }
+}
+
+export class Mailroom extends MailroomClient {
+  readonly #key: string;
+  constructor(endpoint: string, key: string) {
+    super(endpoint);
+    if (!key) throw new Error("Set MAILROOM_KEY");
+    this.#key = key;
+  }
+  protected authHeaders() {
+    return { Authorization: "Bearer " + this.#key };
   }
 }

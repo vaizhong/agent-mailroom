@@ -1,3 +1,5 @@
+import { Review } from "./outbox";
+import { MailboxPicker } from "./mailbox-picker";
 import "./tasks.css";
 import type { MailTarget } from "../../packages/core/threads";
 import { useEffect, useState } from "react";
@@ -36,7 +38,7 @@ const actions: Record<string, string> = {
   complete: "完成",
   reopen: "重新打开",
 };
-type Detail = { task: Task; events: TaskEvent[] };
+type Detail = { task: Task; events: TaskEvent[]; pending?: string | null };
 
 export function TaskDialog({
   jump,
@@ -57,6 +59,7 @@ export function TaskDialog({
   const [owner, assign] = useState("");
   const [note, write] = useState("");
   const [busy, wait] = useState(false);
+  const [review, reviewing] = useState(false);
   const [reading, read] = useState(false);
   const [error, fail] = useState("");
   const { id, mailbox } = task;
@@ -75,6 +78,17 @@ export function TaskDialog({
       <Modal title="任务详情" close={close}>
         {error ? <p role="alert">{error}</p> : "加载中…"}
       </Modal>
+    );
+  if (review && detail.pending)
+    return (
+      <Review
+        api={api}
+        id={detail.pending}
+        finish={(result) => {
+          if (result) changed();
+          else reviewing(false);
+        }}
+      />
     );
   const current = detail.task;
   const options = agents.filter(
@@ -148,7 +162,11 @@ export function TaskDialog({
                 原邮件
               </button>
             </div>
-            {detail && (
+            {detail.pending ? (
+              <button className="primary" onClick={() => reviewing(true)}>
+                审阅待批回复
+              </button>
+            ) : (
               <>
                 <label>
                   处理备注
@@ -248,28 +266,19 @@ export function TaskCenter({
   jump,
   api,
   boxes,
+  mailbox,
+  select,
   agents,
   tick,
 }: {
   api: ConsoleApi;
   boxes: Mailbox[];
+  mailbox?: string;
+  select: (value: string) => void;
   agents: Agent[];
   tick: number;
   jump: (target: MailTarget) => void;
 }) {
-  const [selected, select] = useState(
-    () =>
-      boxes.find((b) =>
-        agents.some(
-          (a) =>
-            a.tasks &&
-            !a.revoked &&
-            a.expires > Date.now() &&
-            a.mailboxes.includes(b.address),
-        ),
-      )?.address ?? "",
-  );
-  const mailbox = selected || boxes[0]?.address;
   const [view, filter] = useState<TaskState | "all">("all");
   const [category, setCategory] = useState("");
   const [modal, open] = useState<Task | "rules">();
@@ -311,19 +320,15 @@ export function TaskCenter({
   return (
     <>
       <div className="task-bar">
-        <select
+        <MailboxPicker
           value={mailbox}
-          aria-label="任务邮箱"
-          onChange={(e) => {
-            select(e.target.value);
+          boxes={boxes}
+          select={(value) => {
+            select(value);
             setCategory("");
             reset();
           }}
-        >
-          {boxes.map((b) => (
-            <option key={b.address}>{b.address}</option>
-          ))}
-        </select>
+        />
         <button className="outline" onClick={() => open("rules")}>
           <SlidersHorizontal />
           自动分类
@@ -413,7 +418,10 @@ export function TaskCenter({
       ) : (
         modal && (
           <TaskDialog
-            jump={jump}
+            jump={(t) => {
+              open(undefined);
+              jump(t);
+            }}
             api={api}
             task={modal}
             agents={agents}

@@ -57,6 +57,14 @@ export async function digest(data: string | Uint8Array<ArrayBuffer>) {
   ).join("");
 }
 
+export const admin: Actor = {
+  id: "admin",
+  scope: "admin",
+  tasks: true,
+  attachments: true,
+  outbound: "none",
+};
+
 export async function authorize(request: Request, env: Env): Promise<Actor> {
   const token = request.headers
     .get("Authorization")
@@ -64,13 +72,7 @@ export async function authorize(request: Request, env: Env): Promise<Actor> {
   if (!token) throw new Problem(401, "A valid bearer token is required");
   const hash = await digest(token);
   if (env.ADMIN_TOKEN?.length >= 32 && hash === (await digest(env.ADMIN_TOKEN)))
-    return {
-      id: "admin",
-      scope: "admin",
-      tasks: true,
-      attachments: true,
-      outbound: "none",
-    };
+    return admin;
   const agent = await env.DB.prepare(
     "SELECT id,scope,attachments,outbound,tasks FROM agents WHERE key_hash=? AND revoked IS NULL AND expires>?",
   )

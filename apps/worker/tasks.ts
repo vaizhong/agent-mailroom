@@ -1,6 +1,7 @@
 import { addressOf, input, audit, Problem, type Actor } from "./auth";
 import { label, rules } from "./classification";
 import type { Task, TaskPage, TaskEvent } from "../../packages/core/tasks";
+import { effective } from "./drafts";
 import { noReview } from "./review-lock";
 
 // Retain the attribution of completed work. An expired owner's unfinished tasks
@@ -234,5 +235,14 @@ export async function tasks(
     .all<TaskEvent>();
   if (actor.scope !== "admin")
     await audit(db, actor, "task.read", mailbox, id).run();
-  return { task, events: results };
+  const pending =
+    actor.scope === "admin"
+      ? await db
+          .prepare(
+            `SELECT o.id FROM outbox o JOIN agents a ON a.id=o.agent WHERE o.mailbox=?2 AND o.parent=?3 AND ${effective}='pending' ORDER BY o.seq DESC LIMIT 1`,
+          )
+          .bind(Date.now(), mailbox, id)
+          .first<string>("id")
+      : undefined;
+  return { task, events: results, pending };
 }
