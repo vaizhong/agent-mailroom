@@ -8,16 +8,20 @@ import { localRuntime, deliver } from "./runtime.mjs";
 
 const demo = process.argv.includes("--demo");
 const preview = demo && process.argv.includes("--preview");
-const collaboration = demo && process.argv.includes("--collaboration");
+const mailboxDemo = demo && process.argv.includes("--mailbox");
+const collaboration =
+  mailboxDemo || (demo && process.argv.includes("--collaboration"));
 const storage = resolve(
   ".mailroom",
-  collaboration
-    ? "preview-v21"
-    : preview
-      ? "preview-v2"
-      : demo
-        ? "demo"
-        : "local",
+  mailboxDemo
+    ? "preview-v22"
+    : collaboration
+      ? "preview-v21"
+      : preview
+        ? "preview-v2"
+        : demo
+          ? "demo"
+          : "local",
 );
 await mkdir(storage, { recursive: true, mode: 0o700 });
 const secret = storage + "/admin-token";
@@ -106,6 +110,10 @@ if (demo) {
   if (collaboration) {
     const { seedTasks } = await import("./demo-tasks.mjs");
     await seedTasks({ origin, token }, sample);
+    if (mailboxDemo) {
+      const { seedMailbox } = await import("./demo-mailbox.mjs");
+      await seedMailbox({ origin, token, db }, sample);
+    }
   }
 }
 const assets = new Map();
@@ -127,7 +135,8 @@ const headers = Object.fromEntries(
     }),
 );
 const port = Number(
-  process.env.PORT || (collaboration ? 8801 : preview ? 8800 : 8797),
+  process.env.PORT ||
+    (mailboxDemo ? 8802 : collaboration ? 8801 : preview ? 8800 : 8797),
 );
 const host = process.env.MAILROOM_CONTAINER === "1" ? "0.0.0.0" : "127.0.0.1";
 const app = createServer(async (req, res) => {

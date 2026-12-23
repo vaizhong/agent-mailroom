@@ -4,7 +4,7 @@ import { Mailroom } from "../sdk/index";
 const [command, mailbox, value, part, path] = process.argv.slice(2);
 async function run() {
   if (!command || command === "--help")
-    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | read <mailbox> <id> | download <mailbox> <id> <part> <path> | compose <file.json> | reply <file.json> | tasks <mailbox> | task <mailbox> <id> | claim|release|complete <mailbox> <id> <revision> [note] | outbox | draft <id> | cancel <id> <revision>";
+    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | thread <mailbox> <id> | read <mailbox> <id> | download <mailbox> <id> <part> <path> | compose <file.json> | reply <file.json> | tasks <mailbox> | task <mailbox> <id> | claim|release|complete <mailbox> <id> <revision> [note] | outbox | draft <id> | cancel <id> <revision>";
   const api = new Mailroom(
     process.env.MAILROOM_URL ?? "",
     process.env.MAILROOM_KEY ?? "",
@@ -36,6 +36,8 @@ async function run() {
   if (command === "list" && mailbox) return api.list({ mailbox });
   if (command === "search" && mailbox && value)
     return api.list({ mailbox, q: value });
+  if (command === "thread" && mailbox && value)
+    return api.thread({ mailbox, id: value });
   if (command === "read" && mailbox && value)
     return api.read({ mailbox, id: value });
   if (

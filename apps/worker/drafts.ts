@@ -12,7 +12,7 @@ export const active = `a.revoked IS NULL AND a.expires>?1 AND a.outbound!='none'
  AND NOT EXISTS(SELECT 1 FROM tasks linked WHERE linked.message=o.parent
    AND (linked.completed IS NOT NULL OR linked.owner IS NOT o.agent))
  AND EXISTS(SELECT 1 FROM grants g WHERE g.agent=o.agent AND g.mailbox=o.mailbox)`;
-const effective = `CASE
+export const effective = `CASE
  WHEN o.state='pending' AND NOT (${active}) THEN 'inactive'
  WHEN o.state='sending' AND o.updated<=?1-60000 THEN 'unknown'
  ELSE o.state END`;
@@ -194,8 +194,8 @@ export async function submit(
   await db.batch([
     db
       .prepare(
-        `INSERT INTO outbox(id,agent,mailbox,request_id,recipient,subject,body,parent,in_reply_to,thread_refs,state,created,updated,revision)
-  SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'pending',?11,?12,?13
+        `INSERT INTO outbox(id,agent,mailbox,request_id,recipient,subject,body,parent,in_reply_to,thread_refs,state,created,updated,revision,conversation)
+  SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'pending',?11,?12,?13,coalesce((SELECT conversation FROM messages WHERE id=?8 AND mailbox=?3),?1)
   WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE message=?8)
     OR (EXISTS (SELECT 1 FROM tasks t JOIN agents a ON a.id=t.owner JOIN grants g ON g.agent=a.id AND g.mailbox=t.mailbox
         WHERE t.message=?8 AND t.owner=?2 AND t.completed IS NULL AND a.tasks=1 AND a.revoked IS NULL AND a.expires>?11)

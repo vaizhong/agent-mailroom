@@ -16,8 +16,9 @@ import type {
 import { ConsoleApi, stamp, describe } from "./api";
 import { Modal } from "./forms";
 import "./outbox.css";
+import type { MailTarget } from "../../packages/core/threads";
 
-const labels: Record<State, string> = {
+export const labels: Record<State, string> = {
   pending: "待审批",
   sending: "发送中",
   sent: "服务商已接收",
@@ -31,7 +32,15 @@ const labels: Record<State, string> = {
 type Decision = "approve" | "retry" | "reject";
 type View = "pending" | "history";
 
-export function Outbox({ api, tick }: { api: ConsoleApi; tick: number }) {
+export function Outbox({
+  api,
+  tick,
+  jump,
+}: {
+  api: ConsoleApi;
+  tick: number;
+  jump: (target: MailTarget) => void;
+}) {
   const [view, show] = useState<View>("pending");
   const [cursors, page] = useState<number[]>([]);
   const [refresh, reload] = useState(0);
@@ -155,7 +164,9 @@ export function Outbox({ api, tick }: { api: ConsoleApi; tick: number }) {
           ))}
         </div>
       )}
-      {selected && <Review api={api} id={selected} finish={finish} />}
+      {selected && (
+        <Review jump={jump} api={api} id={selected} finish={finish} />
+      )}
     </>
   );
 }
@@ -200,7 +211,8 @@ function Original({ draft, api }: { draft: Draft; api: ConsoleApi }) {
   );
 }
 
-function Review({
+export function Review({
+  jump,
   id,
   api,
   finish,
@@ -208,6 +220,7 @@ function Review({
   id: string;
   api: ConsoleApi;
   finish: (result?: Draft) => void;
+  jump?: (target: MailTarget) => void;
 }) {
   const [draft, set] = useState<Draft>();
   const [decision, choose] = useState<Decision>();
@@ -292,6 +305,11 @@ function Review({
           <div className="draft-text" dir="auto">
             {draft.text}
           </div>
+          {jump && !decision && (
+            <button className="outline" onClick={() => jump(draft)}>
+              打开完整会话
+            </button>
+          )}
           {draft.parent && <Original draft={draft} api={api} />}
           {draft.reason && (
             <p>

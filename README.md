@@ -8,6 +8,12 @@
 
 Cloudflare Email Routing 把指定地址的邮件交给 Worker，D1 保存邮件头、纯文本和 Markdown。Agent 在本机通过 MCP stdio 连接，也可以直接使用 REST、TypeScript 或 CLI。收件无需 Gmail 或模型供应商密钥。真实发信通过 Resend 单独配置。
 
+## V2.2 预览 · 会话邮箱
+
+收件箱、已发送、任务与审批共用一条会话。打开客户来信就能检查 Agent 的待审回复和原邮件，按标签、星标或未读筛选，也可以搜索已归档的历史记录。手机端点开会话阅读，返回列表继续处理。
+
+运行 `npm ci` 和 `node scripts/start.mjs --demo --mailbox`，用 `.mailroom/preview-v22/admin-token` 登录[本地邮箱](http://127.0.0.1:8802/)，搜索 `1042` 试用模拟审批。演示使用独立本地数据。上方部署按钮指向 GitHub 默认分支。参见[试用、升级与 Agent 接入](docs/mailbox.md)。
+
 ## V2.1 预览 · 多 Agent 协作
 
 同一邮箱可以由多个 Agent 分工处理。管理员在「任务中心」按主题或发件人设置分类规则，查看原邮件，分派任务或重新打开已完成的任务。Agent 可以认领、写备注、交接和完成任务。已入队邮件由当前负责人拟回复，发送仍须逐封审批。
@@ -100,8 +106,9 @@ node setup.mjs deploy
 
 ## 能力与边界
 
-| 能力 | V2.1 预览 |
+| 能力 | V2.2 预览 |
 | --- | --- |
+| 会话 | 按邮箱整理收发记录、标签、星标、未读与归档，关联任务和审批 |
 | 邮箱隔离 | 按实际投递地址归箱，每个 Agent 可授权 1 至 32 个邮箱，密钥 1 至 365 天有效 |
 | MCP 工具 | 列邮箱、列邮件、搜索、读正文、短时等待。仅邮件头权限隐藏正文工具，单独授权后支持分段读取文本附件 |
 | 收件 | 同一邮箱中原始字节完全一致的邮件去重。未知地址拒收。邮件上限 8 MiB，两种正文合计上限 1,500,000 字节 |
@@ -119,7 +126,7 @@ node setup.mjs deploy
 npm ci
 npm run typecheck
 npm run build
-node --test tests/tasks.test.mjs tests/outbox.test.mjs
+node --test tests/threads.test.mjs tests/outbox.test.mjs
 ```
 
 `apps/worker` 处理收信和授权，`apps/web` 是中文控制台，`packages/core` 放邮件解析与数据契约，`packages/mcp`、`packages/sdk`、`packages/cli` 提供接入层。数据库迁移放在 `migrations`。修改收信或授权时可定向运行 `node --test tests/agent.test.mjs`。CI 执行 `npm test` 和部署预演。

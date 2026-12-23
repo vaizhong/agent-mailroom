@@ -1,0 +1,171 @@
+import { type Actor, addressOf, input, audit, Problem } from "./auth";
+import { listThreads, timeline } from "./thread-list";
+import type { MailFlags } from "../../packages/core/threads";
+
+async function flags(
+  db: D1Database,
+  mailbox: string,
+  key: string,
+): Promise<MailFlags> {
+  const row = await db
+    .prepare(
+      `SELECT
+ coalesce((SELECT max(seq) FROM messages WHERE mailbox=?1 AND conversation=?2),0) latest,
+ (SELECT json_group_array(label) FROM mail_labels WHERE mailbox=?1 AND conversation=?2) tags,
+ f.seen,f.archived,f.starred FROM (SELECT 1) LEFT JOIN mail_flags f ON f.mailbox=?1 AND f.conversation=?2`,
+    )
+    .bind(mailbox, key)
+    .first<{
+      latest: number;
+      tags: string;
+      seen: number | null;
+      archived: number | null;
+      starred: number | null;
+    }>();
+  if (!row) throw new Problem(404, "No conversation");
+  return {
+    through: row.latest,
+    unread: row.latest > (row.seen ?? 0),
+    starred: !!row.starred,
+    archived: !!row.archived && row.archived >= row.latest,
+    labels: JSON.parse(row.tags),
+  };
+}
+async function update(
+  db: D1Database,
+  actor: Actor,
+  mailbox: string,
+  key: string,
+  id: string,
+  data: Record<string, unknown>,
+) {
+  const { action, label, through } = data;
+  let write: D1PreparedStatement;
+  if (action === "label" || action === "unlabel") {
+    if (
+      typeof label !== "string" ||
+      !label.trim() ||
+      label.length > 32 ||
+      /[\x00-\x1f\x7f]/.test(label)
+    )
+      throw new Problem(400, "Invalid label");
+    write = db
+      .prepare(
+        action === "label"
+          ? "INSERT OR IGNORE INTO mail_labels(mailbox,conversation,label) VALUES(?,?,?)"
+          : "DELETE FROM mail_labels WHERE mailbox=? AND conversation=? AND label=?",
+      )
+      .bind(mailbox, key, label.trim());
+  } else {
+    const names = {
+      read: "seen",
+      unread: "seen",
+      archive: "archived",
+      restore: "archived",
+      star: "starred",
+      unstar: "starred",
+    };
+    if (typeof action !== "string" || !Object.hasOwn(names, action))
+      throw new Problem(400, "Unknown mail action");
+    const field = names[action as keyof typeof names];
+    let value = action === "star" ? 1 : 0;
+    if (action === "read" || action === "archive") {
+      if (
+        typeof through !== "number" ||
+        !Number.isSafeInteger(through) ||
+        through <= 0
+      )
+        throw new Problem(400, "Missing message boundary");
+      value = through;
+    }
+    // Use the newest *displayed* sequence so a racing arrival remains unread in the inbox.
+    write = db
+      .prepare(
+        `INSERT INTO mail_flags(mailbox,conversation,${field})
+   SELECT ?1,?2,?3 WHERE ?4=0 OR EXISTS(SELECT 1 FROM messages WHERE mailbox=?1 AND conversation=?2 AND seq=?4)
+   ON CONFLICT(mailbox,conversation) DO UPDATE SET ${field}=excluded.${field}`,
+      )
+      .bind(mailbox, key, value, field === "starred" ? 0 : value);
+  }
+  const [result] = await db.batch([
+    write,
+    db
+      .prepare(
+        "INSERT INTO audit(actor,action,mailbox,target,at) SELECT ?,?,?,?,? WHERE changes()>0",
+      )
+      .bind(actor.id, "thread." + action, mailbox, id, Date.now()),
+  ]);
+  if (!result.meta.changes && action !== "label" && action !== "unlabel")
+    throw new Problem(409, "Stale message boundary");
+  return flags(db, mailbox, key);
+}
+
+export async function workspace(
+  db: D1Database,
+  actor: Actor,
+  request: Request,
+  path: string,
+) {
+  if (actor.scope !== "admin") {
+    if (
+      actor.scope !== "read" ||
+      request.method !== "GET" ||
+      !/^\/threads\/[a-f0-9]{64}$/.test(path)
+    )
+      throw new Problem(403, "Read access required");
+    const params = new URL(request.url).searchParams;
+    const mailbox = addressOf(params.get("mailbox"));
+    const id = path.slice(9);
+    const key = await db
+      .prepare(
+        "SELECT m.conversation FROM messages m JOIN grants g ON g.mailbox=m.mailbox WHERE g.agent=? AND m.mailbox=? AND m.id=?",
+      )
+      .bind(actor.id, mailbox, id)
+      .first<string>("conversation");
+    if (!key) throw new Problem(404, "Unknown message");
+    const page = await timeline(db, mailbox, key, params, actor.id);
+    await audit(db, actor, "thread.read", mailbox, id).run();
+    return {
+      next: page.next,
+      items: page.items.map(({ id, at, peer, state, subject }) => ({
+        id,
+        at,
+        peer,
+        state,
+        subject,
+      })),
+    };
+  }
+  const params = new URL(request.url).searchParams;
+  const mailbox = addressOf(params.get("mailbox"));
+  if (path === "/threads" && request.method === "GET")
+    return listThreads(db, mailbox, params);
+  if (path === "/threads/latest" && request.method === "GET")
+    return db
+      .prepare(
+        `SELECT json_array(
+          (SELECT coalesce(max(seq),0) FROM messages WHERE mailbox=?1),
+          (SELECT revision FROM outbox WHERE mailbox=?1 ORDER BY updated DESC,seq DESC LIMIT 1),
+          (SELECT revision FROM tasks WHERE mailbox=?1 ORDER BY updated DESC,seq DESC LIMIT 1)
+        ) latest`,
+      )
+      .bind(mailbox)
+      .first();
+  const id = path.match(/^\/threads\/([a-f0-9]{64}|[a-f0-9-]{36})$/)?.[1];
+  if (!id) throw new Problem(404, "Unknown conversation");
+  const key = await db
+    .prepare(
+      "SELECT conversation FROM messages WHERE mailbox=?1 AND id=?2 UNION ALL SELECT conversation FROM outbox WHERE mailbox=?1 AND id=?2",
+    )
+    .bind(mailbox, id)
+    .first<string>("conversation");
+  if (!key) throw new Problem(404, "No such message in this mailbox");
+  if (request.method === "POST")
+    return update(db, actor, mailbox, key, id, await input(request));
+  if (request.method !== "GET") throw new Problem(405, "Unsupported operation");
+  const state = await flags(db, mailbox, key);
+  return {
+    ...state,
+    ...(await timeline(db, mailbox, key, params, undefined, id)),
+  };
+}

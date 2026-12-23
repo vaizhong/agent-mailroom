@@ -43,7 +43,7 @@ export function createServer(
   tasks = false,
 ) {
   const server = new McpServer(
-    { name: "agent-mailroom", version: "2.1.0-preview.1" },
+    { name: "agent-mailroom", version: "2.2.0-preview.1" },
     { instructions },
   );
   server.registerTool(
@@ -92,6 +92,17 @@ export function createServer(
         },
       },
       (args, ctx) => output(() => api.read(args, ctx.signal)),
+    );
+  if (read)
+    server.registerTool(
+      "message_thread",
+      {
+        description:
+          "List incoming headers and your own sent replies for this received message. Use message_read or outbox_get for content. Pass next as before for older entries.",
+        annotations: hints,
+        inputSchema: { mailbox, id, before: z.string().max(90).optional() },
+      },
+      (args, ctx) => output(() => api.thread(args, ctx.signal)),
     );
   if (read && attachments)
     server.registerTool(

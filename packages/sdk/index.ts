@@ -127,6 +127,18 @@ export class Mailroom {
       signal,
     );
   }
+  thread(
+    { mailbox, id, before }: { mailbox: string; id: string; before?: string },
+    signal?: AbortSignal,
+  ) {
+    return this.request<{
+      items: Pick<
+        import("../core/threads").MailEntry,
+        "id" | "subject" | "at" | "peer" | "state"
+      >[];
+      next: string | null;
+    }>("threads/" + encodeURIComponent(id), { mailbox, before }, signal);
+  }
   tasks(query: TaskQuery, signal?: AbortSignal) {
     return this.request<TaskPage>("tasks", query, signal);
   }

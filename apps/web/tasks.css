@@ -113,9 +113,6 @@
   padding: 0;
   overflow: visible;
 }
-.task-detail .reader > button:first-child {
-  display: none;
-}
 .rule {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1fr) auto auto;
@@ -124,10 +121,6 @@
 .rule > * {
   padding: 7px 5px;
   font-size: 13px;
-}
-.enqueue {
-  float: right;
-  margin: 0 0 8px 8px;
 }
 @media (max-width: 760px) {
   .task-row {

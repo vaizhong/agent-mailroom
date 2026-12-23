@@ -1,108 +1,68 @@
 import { useEffect, useState } from "react";
-import {
-  ArrowLeft,
-  ChevronRight,
-  Inbox,
-  RefreshCw,
-  Search,
-} from "lucide-react";
-import type { Mailbox, Page, Message } from "../../packages/core/contracts";
+import type { Message, Draft } from "../../packages/core/contracts";
 import { Attachments } from "./attachments";
 import { ConsoleApi, describe, stamp } from "./api";
 
-export function Reader({
-  queue = true,
+type Source = { api: ConsoleApi; mailbox: string; id: string };
+export function Incoming({
   api,
   mailbox,
   id,
-  back,
-}: {
-  api: ConsoleApi;
-  queue?: boolean;
-  mailbox: string;
-  id: string;
-  back: () => void;
-}) {
-  const [queued, markQueued] = useState(false);
-  const [message, setMessage] = useState<Message>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  header = false,
+}: Source & { header?: boolean }) {
+  const [message, set] = useState<Message>();
+  const [error, fail] = useState("");
+  const [busy, wait] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     api
       .read({ mailbox, id, format: "text" }, controller.signal)
-      .then(setMessage)
+      .then(set)
       .catch((e) => {
-        if (!controller.signal.aborted) setError(describe(e));
+        if (!controller.signal.aborted) fail(describe(e));
       });
     return () => controller.abort();
   }, [api, mailbox, id]);
   async function more() {
     if (message?.nextOffset == null) return;
-    setBusy(true);
+    wait(true);
+    fail("");
     try {
       const next = await api.read({
         mailbox,
         id,
-        offset: message.nextOffset,
         format: "text",
+        offset: message.nextOffset,
       });
-      setMessage({ ...next, content: message.content + next.content });
+      set({ ...next, content: message.content + next.content });
     } catch (e) {
-      setError(describe(e));
+      fail(describe(e));
     } finally {
-      setBusy(false);
+      wait(false);
     }
   }
   return (
-    <article className="reader">
-      <button onClick={back}>
-        <ArrowLeft />
-        返回列表
-      </button>
+    <>
       {error && <p role="alert">{error}</p>}
       {message ? (
         <>
-          {queue && (
-            <button
-              className="outline enqueue"
-              disabled={busy || queued}
-              onClick={async () => {
-                setBusy(true);
-                setError("");
-                try {
-                  await api.taskAction(mailbox, id, {
-                    action: "create",
-                    category: "未分类",
-                  });
-                  markQueued(true);
-                } catch (e) {
-                  setError(
-                    (e as { status?: number }).status === 409
-                      ? "邮件已在任务中心或仍有回复待审批"
-                      : describe(e),
-                  );
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {queued ? "已加入任务中心" : "加入任务中心"}
-            </button>
+          {header && (
+            <>
+              <h2>{message.subject}</h2>
+              <p>
+                {message.sender} · {stamp(message.received)}
+              </p>
+            </>
           )}
-          <h2>{message.subject}</h2>
-          <p>
-            {message.sender} · {stamp(message.received)}
-          </p>
           {!!message.attachments?.length && (
             <Attachments
               api={api}
-              id={id}
               mailbox={mailbox}
+              id={id}
               files={message.attachments}
             />
           )}
-          <div className="body">
+          <div dir="auto" className="body">
             {message.content || "没有可显示的文本正文"}
           </div>
           {message.nextOffset !== null && (
@@ -114,142 +74,34 @@ export function Reader({
       ) : (
         !error && "加载中…"
       )}
-    </article>
+    </>
   );
 }
-
-export function InboxView({
-  api,
-  box,
-  back,
-}: {
-  api: ConsoleApi;
-  box: Mailbox;
-  back: () => void;
-}) {
-  const [page, setPage] = useState<Page>();
-  const [id, select] = useState("");
-  const [q, setQuery] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [version, refresh] = useState(0);
+export function Outgoing({ api, id }: Pick<Source, "api" | "id">) {
+  const [draft, set] = useState<Draft>();
+  const [error, fail] = useState("");
   useEffect(() => {
-    const controller = new AbortController();
-    setPending(true);
-    setError("");
+    const c = new AbortController();
     api
-      .list({ mailbox: box.address, q }, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) {
-          setPage(data);
-          select("");
-        }
-      })
+      .request<Draft>("admin/outbox/" + id, {}, c.signal)
+      .then(set)
       .catch((e) => {
-        if (!controller.signal.aborted) setError(describe(e));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setPending(false);
+        if (!c.signal.aborted) fail(describe(e));
       });
-    return () => controller.abort();
-  }, [api, box.address, q, version]);
-  async function more() {
-    if (!page?.next) return;
-    setPending(true);
-    try {
-      const next = await api.list({
-        mailbox: box.address,
-        q,
-        before: page.next,
-      });
-      setPage({ ...next, items: [...page.items, ...next.items] });
-    } catch (e) {
-      setError(describe(e));
-    } finally {
-      setPending(false);
-    }
-  }
-  return (
+    return () => c.abort();
+  }, [api, id]);
+  if (error) return <p role="alert">{error}</p>;
+  return draft ? (
     <>
-      <header className="mail-title">
-        <button onClick={back}>
-          <ArrowLeft />
-          全部邮箱
-        </button>
-        <h2>{box.address}</h2>
-      </header>
-      <div className={"panel split " + (id ? "chosen" : "")}>
-        <div className="messages">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setQuery(String(new FormData(e.currentTarget).get("q")));
-              refresh((n) => n + 1);
-            }}
-          >
-            <input
-              name="q"
-              type="search"
-              placeholder="搜索邮件"
-              aria-label="搜索邮件"
-              maxLength={150}
-            />
-            <button disabled={pending} aria-label="搜索">
-              <Search />
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              aria-label="刷新"
-              onClick={() => refresh((n) => n + 1)}
-            >
-              <RefreshCw />
-            </button>
-          </form>
-          {error && <p role="alert">{error}</p>}
-          {page?.items.map((m) => (
-            <button
-              className={"message " + (id === m.id ? "selected" : "")}
-              key={m.id}
-              onClick={() => select(m.id)}
-            >
-              <span>
-                <b>{m.sender}</b>
-                <time>{stamp(m.received)}</time>
-              </span>
-              <span>
-                {m.subject}
-                <ChevronRight />
-              </span>
-            </button>
-          ))}
-          {pending ? (
-            <p className="center">正在加载…</p>
-          ) : page && !page.items.length ? (
-            <p className="center">暂无邮件</p>
-          ) : (
-            page?.next && (
-              <button className="more" onClick={more}>
-                加载更多
-              </button>
-            )
-          )}
-        </div>
-        {id ? (
-          <Reader
-            key={id}
-            api={api}
-            mailbox={box.address}
-            id={id}
-            back={() => select("")}
-          />
-        ) : (
-          <div className="empty">
-            <Inbox />
-            选择邮件阅读
-          </div>
-        )}
+      <small>
+        {draft.name} 拟稿 · {draft.mailbox} → {draft.to}
+      </small>
+      <div dir="auto" className="body">
+        {draft.text}
       </div>
+      {draft.reason && <p>{draft.reason}</p>}
     </>
+  ) : (
+    "加载中…"
   );
 }

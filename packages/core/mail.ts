@@ -141,7 +141,7 @@ export async function parseMail(
     replyAddress,
     internetId,
     threadRefs: internetId
-      ? references(mail.references ?? "", internetId)
+      ? references(mail.references?.trim() || mail.inReplyTo || "", internetId)
       : null,
     sender: (mail.from?.address || envelopeFrom).slice(0, 320),
     subject: (mail.subject?.trim() || "(no subject)").slice(0, 500),

@@ -47,10 +47,16 @@ export async function acceptMail(
   }
   const recipient = recipientOf(replyAddress);
   const received = Date.now();
+  // Prefer the nearest known ancestor inside this envelope mailbox.
+  const ancestors = threadRefs?.split(" ").slice(0, -1) ?? [];
   const batch = [
     db
       .prepare(
-        "INSERT INTO messages(id,mailbox,sender,subject,received,plain,markdown,reply_address,internet_id,thread_refs) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+        `INSERT INTO messages(id,mailbox,sender,subject,received,plain,markdown,reply_address,internet_id,thread_refs,conversation)
+        VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,coalesce(
+          (SELECT m.conversation FROM json_each(?11) r JOIN messages m ON m.mailbox=?2 AND m.internet_id=r.value
+            ORDER BY r.key DESC,m.seq LIMIT 1),?12))
+        ON CONFLICT(id) DO NOTHING`,
       )
       .bind(
         id,
@@ -63,6 +69,8 @@ export async function acceptMail(
         recipient,
         internetId,
         threadRefs,
+        JSON.stringify(ancestors),
+        ancestors[0] ?? internetId ?? id,
       ),
   ];
   if (policy.rules) {

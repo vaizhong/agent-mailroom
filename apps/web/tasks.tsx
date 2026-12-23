@@ -1,4 +1,5 @@
 import "./tasks.css";
+import type { MailTarget } from "../../packages/core/threads";
 import { useEffect, useState } from "react";
 import {
   ListChecks,
@@ -18,7 +19,7 @@ import type {
 import { ConsoleApi, describe, stamp } from "./api";
 import { Rules } from "./task-rules";
 import { Modal } from "./forms";
-import { Reader } from "./inbox";
+import { Incoming } from "./inbox";
 
 const views = {
   all: "全部",
@@ -37,7 +38,8 @@ const actions: Record<string, string> = {
 };
 type Detail = { task: Task; events: TaskEvent[] };
 
-function TaskDialog({
+export function TaskDialog({
+  jump,
   api,
   task,
   agents,
@@ -45,7 +47,8 @@ function TaskDialog({
   changed,
 }: {
   api: ConsoleApi;
-  task: Task;
+  task: MailTarget;
+  jump?: (target: MailTarget) => void;
   agents: Agent[];
   close: () => void;
   changed: () => void;
@@ -67,7 +70,13 @@ function TaskDialog({
       });
     return () => c.abort();
   }, [api, id, mailbox]);
-  const current = detail?.task ?? task;
+  if (!detail)
+    return (
+      <Modal title="任务详情" close={close}>
+        {error ? <p role="alert">{error}</p> : "加载中…"}
+      </Modal>
+    );
+  const current = detail.task;
   const options = agents.filter(
     (a) =>
       a.tasks &&
@@ -106,24 +115,30 @@ function TaskDialog({
               <ArrowLeft />
               返回任务
             </button>
-            <Reader
-              queue={false}
-              api={api}
-              mailbox={mailbox}
-              id={id}
-              back={() => read(false)}
-            />
+            <article className="reader">
+              <Incoming api={api} mailbox={mailbox} id={id} header />
+            </article>
           </>
         ) : (
           <>
             <div>
-              <strong>{task.subject || "无主题"}</strong>
+              <strong>{current.subject || "无主题"}</strong>
               <p>
-                {task.sender} → {mailbox} · {stamp(task.received)}
+                {current.sender} → {mailbox} · {stamp(current.received)}
               </p>
             </div>
+            {jump && (
+              <button
+                className="outline"
+                onClick={() => jump(task)}
+                disabled={busy}
+              >
+                <MailOpen />
+                打开完整会话
+              </button>
+            )}
             <div className="task-line">
-              <span className="task-category">{task.category}</span>
+              <span className="task-category">{current.category}</span>
               <span>
                 {views[current.state]}
                 {current.ownerName && " · " + current.ownerName}
@@ -230,6 +245,7 @@ function TaskDialog({
   );
 }
 export function TaskCenter({
+  jump,
   api,
   boxes,
   agents,
@@ -239,6 +255,7 @@ export function TaskCenter({
   boxes: Mailbox[];
   agents: Agent[];
   tick: number;
+  jump: (target: MailTarget) => void;
 }) {
   const [selected, select] = useState(
     () =>
@@ -396,6 +413,7 @@ export function TaskCenter({
       ) : (
         modal && (
           <TaskDialog
+            jump={jump}
             api={api}
             task={modal}
             agents={agents}

@@ -156,6 +156,7 @@ test("real stdio MCP client lists tools, searches, reads, waits and respects rev
     "message_list",
     "message_read",
     "message_search",
+    "message_thread",
     "message_wait",
   ]);
   const call = (name, args) => client.callTool({ name, arguments: args });
@@ -166,6 +167,11 @@ test("real stdio MCP client lists tools, searches, reads, waits and respects rev
   const first = search.structuredContent.result.items[0];
   const read = await call("message_read", { mailbox: support, id: first.id });
   assert.match(read.structuredContent.result.content, /umbrella/);
+  const thread = await call("message_thread", {
+    mailbox: support,
+    id: first.id,
+  });
+  assert.equal(thread.structuredContent.result.items[0].id, first.id);
   const waiting = call("message_wait", {
     mailbox: support,
     after: first.id,

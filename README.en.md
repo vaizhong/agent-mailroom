@@ -6,6 +6,12 @@
 
 A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
 
+## V2.2 preview · Threaded mailbox
+
+Review a reply alongside incoming mail, sent messages and tasks. Search across folders, apply labels, star conversations or archive them. Agents with read access can use `message_thread` to retrieve conversation history within their scope.
+
+Run `npm ci` and `node scripts/start.mjs --demo --mailbox`. Sign into the [local preview](http://127.0.0.1:8802/) with `.mailroom/preview-v22/admin-token` and search for `1042`. This demo uses isolated local data and simulated sending. Back up D1 before applying `0005_mailbox.sql` to a V2.1 installation. The deploy button targets the default GitHub branch. [Mailbox guide in Chinese](docs/mailbox.md)
+
 ## V2.1 preview · Shared tasks
 
 Run `npm ci` followed by `node scripts/start.mjs --demo --collaboration`. Open the [local demo](http://127.0.0.1:8801/), sign in with `.mailroom/preview-v21/admin-token` and choose **任务中心**. Pick `support@example.test` to try assignment, handoff notes and completion. Delivery is simulated. The Cloudflare button targets the default branch.

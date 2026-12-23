@@ -26,11 +26,12 @@ import { Connect, Modal, NewItem } from "./forms";
 import { TaskCenter } from "./tasks";
 import { Outbox } from "./outbox";
 import { Inbound } from "./inbound";
-import { InboxView } from "./inbox";
+import { MailboxView } from "./mailbox";
+import type { MailTarget } from "../../packages/core/threads";
 import type { Agent, Mailbox, Entry } from "../../packages/core/contracts";
 
 const pages = {
-  boxes: { label: "邮箱", icon: Inbox },
+  boxes: { label: "邮件", icon: Inbox },
   tasks: { label: "任务中心", icon: ListChecks },
   agents: { label: "Agent", icon: Bot },
   outbox: { label: "发信审批", icon: Send },
@@ -241,7 +242,44 @@ function Events({ events, agents }: { events: Entry[]; agents: Agent[] }) {
 }
 function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   const [tab, change] = useState<Page>("boxes");
-  const [box, open] = useState<Mailbox>();
+  const [manage, settings] = useState(false);
+  const [target, focus] = useState<MailTarget>();
+  const [origin, returnTo] = useState<Page>();
+  const [box, open] = useState<string>();
+  function selectThread(next?: MailTarget) {
+    if (next && !target && window.matchMedia("(max-width:760px)").matches) {
+      history.pushState({ mail: true }, "");
+    }
+    if (!next && history.state?.mail) history.replaceState(null, "");
+    focus(next);
+  }
+  useEffect(() => {
+    function pop() {
+      if (target && !history.state?.mail) leaveThread();
+    }
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, [target, origin]);
+  function jump(item: MailTarget) {
+    returnTo(tab);
+    change("boxes");
+    settings(false);
+    open(item.mailbox);
+    selectThread({ mailbox: item.mailbox, id: item.id });
+  }
+  function leaveThread() {
+    if (history.state?.mail) {
+      history.back();
+      return;
+    }
+    focus(undefined);
+    if (origin) {
+      change(origin);
+      returnTo(undefined);
+      if (origin === "outbox") refreshQueue((t) => t + 1);
+      else reload();
+    }
+  }
   const [data, set] = useState<{
     boxes: Mailbox[];
     agents: Agent[];
@@ -278,8 +316,15 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   };
   const create = tab === "agents" && data?.boxes.length ? "agents" : "boxes";
   const dismiss = () => show(undefined);
+  const mailView = tab === "boxes" && !manage && !!data?.boxes.length;
+  const active =
+    data?.boxes.find((b) => b.address === box) ??
+    data?.boxes.reduce<Mailbox | undefined>(
+      (a, b) => (!a || (a.latest ?? 0) < (b.latest ?? 0) ? b : a),
+      undefined,
+    );
   return (
-    <div className="shell">
+    <div className={mailView ? "shell mail-shell" : "shell"}>
       <aside>
         <Brand />
         <div className="section">工作空间</div>
@@ -292,7 +337,9 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                 aria-current={tab === key ? "page" : undefined}
                 onClick={() => {
                   change(key);
-                  open(undefined);
+                  focus(undefined);
+                  returnTo(undefined);
+                  settings(false);
                   if (key === "outbox") refreshQueue((t) => t + 1);
                   else reload();
                 }}
@@ -323,19 +370,45 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
           </button>
         </div>
         <section className="content">
-          {box ? (
-            <InboxView
+          {mailView && active && data ? (
+            <MailboxView
+              key={active.address}
               api={api}
-              box={box}
-              back={() => {
-                open(undefined);
+              boxes={data.boxes}
+              box={active}
+              agents={data.agents}
+              selectBox={(address) => {
+                open(address);
+                focus(undefined);
+                returnTo(undefined);
+              }}
+              target={target}
+              leave={leaveThread}
+              select={(next) => {
+                returnTo(undefined);
+                selectThread(next);
+              }}
+              origin={
+                origin === "tasks"
+                  ? "任务中心"
+                  : origin === "outbox"
+                    ? "发信审批"
+                    : undefined
+              }
+              manage={() => {
+                focus(undefined);
+                returnTo(undefined);
+                settings(true);
                 reload();
               }}
             />
           ) : (
             <>
               <header className="title">
-                <h1>{pages[tab].label}</h1>
+                {tab === "boxes" && manage && (
+                  <button onClick={() => settings(false)}>返回邮件</button>
+                )}
+                <h1>{tab === "boxes" ? "邮箱管理" : pages[tab].label}</h1>
                 {tab !== "connect" && (
                   <button
                     title="刷新"
@@ -357,7 +430,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
               </header>
               {tab !== "outbox" && error && <p role="alert">{error}</p>}
               {tab === "outbox" ? (
-                <Outbox api={api} tick={queueTick} />
+                <Outbox jump={jump} api={api} tick={queueTick} />
               ) : tab === "connect" ? (
                 <div className="panel guide">
                   <Connect />
@@ -366,6 +439,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                 !error && "正在连接…"
               ) : tab === "tasks" ? (
                 <TaskCenter
+                  jump={jump}
                   api={api}
                   boxes={data.boxes}
                   agents={data.agents}
@@ -390,7 +464,14 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                   </p>
                 </div>
               ) : tab === "boxes" ? (
-                <Boxes api={api} boxes={data.boxes} open={open} />
+                <Boxes
+                  api={api}
+                  boxes={data.boxes}
+                  open={(b) => {
+                    open(b.address);
+                    settings(false);
+                  }}
+                />
               ) : tab === "agents" ? (
                 <Agents agents={data.agents} revoke={show} />
               ) : (

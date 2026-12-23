@@ -1,3 +1,4 @@
+import type { MailAction, MailFlags } from "../../packages/core/threads";
 import type { Agent, Entry } from "../../packages/core/contracts";
 import { Mailroom } from "../../packages/sdk";
 
@@ -7,6 +8,14 @@ export class ConsoleApi extends Mailroom {
       method: data ? "POST" : "DELETE",
       body: data ? JSON.stringify(data) : undefined,
     });
+  }
+  mark(mailbox: string, id: string, change: MailAction) {
+    return this.send<MailFlags>(
+      "threads/" + encodeURIComponent(id),
+      { mailbox },
+      undefined,
+      { method: "POST", body: JSON.stringify(change) },
+    );
   }
   taskAction(mailbox: string, id: string, data: object) {
     return this.send<unknown>(

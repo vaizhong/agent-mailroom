@@ -269,8 +269,7 @@ header,
 .record,
 .identity,
 .top span,
-.duo,
-.messages form {
+.duo {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -302,8 +301,7 @@ header,
   max-width: 1500px;
   margin: auto;
 }
-.title,
-.mail-title {
+.title {
   margin-bottom: 22px;
   gap: 10px;
 }
@@ -317,8 +315,7 @@ header,
   padding: 17px 22px;
   gap: 18px;
 }
-.record + .record,
-.message + .message {
+.record + .record {
   border-top: 1px solid #ebeff3;
 }
 .record time {
@@ -451,67 +448,10 @@ pre,
   padding: 12px;
   border-radius: 8px;
 }
-.split {
-  display: grid;
-  grid-template-columns: clamp(260px, 32%, 380px) minmax(0, 1fr);
-  height: calc(100dvh - 190px);
-  min-height: 340px;
-}
-.mail-title h2 {
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.mail-title button {
-  flex: none;
-}
-.messages {
-  overflow: auto;
-  border-right: 1px solid var(--line);
-}
-.messages form {
-  padding: 12px;
-  gap: 3px;
-  position: sticky;
-  top: 0;
-  background: white;
-  border-bottom: 1px solid var(--line);
-}
-.messages input {
-  padding: 7px 10px;
-}
-.message {
-  display: grid;
-  gap: 6px;
-  width: 100%;
-  border-radius: 0;
-  padding: 16px;
-  text-align: left;
-  justify-content: stretch;
-}
-.message span {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  overflow-wrap: anywhere;
-}
-.message time {
-  flex: none;
-}
-.message b {
-  font-size: 13px;
-}
-.selected {
-  background: #edf3ff;
-  box-shadow: inset 3px 0 var(--accent);
-}
 .reader {
   padding: clamp(22px, 3vw, 45px);
   overflow: auto;
   overflow-wrap: anywhere;
-}
-.reader > button:first-child {
-  display: none;
 }
 .reader h2 {
   font-size: 23px;
@@ -576,9 +516,6 @@ pre,
     padding: 15px;
     gap: 10px;
   }
-  .split {
-    height: calc(100dvh - 200px);
-  }
 }
 @media (max-width: 680px) {
   h1 {
@@ -609,29 +546,6 @@ pre,
     grid-template-columns: 1fr 1fr;
     gap: 5px;
     font-size: 13px;
-  }
-  .split {
-    display: block;
-  }
-  .split .empty,
-  .chosen .messages {
-    display: none;
-  }
-  .reader,
-  .messages {
-    height: 100%;
-  }
-  .reader > button:first-child {
-    display: flex;
-    margin-bottom: 12px;
-    margin-left: -10px;
-  }
-  .mail-title {
-    gap: 3px;
-    margin-bottom: 12px;
-  }
-  .mail-title h2 {
-    font-size: 15px;
   }
   input,
   select,
@@ -664,9 +578,6 @@ pre,
   }
   nav svg {
     width: 17px;
-  }
-  .split {
-    height: calc(100dvh - 215px);
   }
 }
 
