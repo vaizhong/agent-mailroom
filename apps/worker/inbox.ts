@@ -85,15 +85,16 @@ async function detail(
   const limit = integer(params.get("limit"), 12000, 1, 50000);
   const row = await db
     .prepare(
-      `SELECT ${columns},substr(${column},?,?) content,length(${column}) total
+      `SELECT ${columns},(reply_address IS NOT NULL AND internet_id IS NOT NULL) replyable,substr(${column},?,?) content,length(${column}) total
     FROM messages WHERE mailbox=? AND id=?`,
     )
     .bind(offset + 1, limit, mailbox, id)
-    .first<Summary & { content: string; total: number }>();
+    .first<Summary & { replyable: number; content: string; total: number }>();
   if (!row) throw new Problem(404, "Message not found");
-  const { total, ...data } = row;
+  const { total, replyable, ...data } = row;
   return {
     ...data,
+    canReply: Boolean(replyable),
     ...(attachments ? { attachments: await files(db, id) } : {}),
     format,
     untrusted: true,

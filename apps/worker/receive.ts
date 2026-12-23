@@ -1,6 +1,6 @@
 import { storeFiles } from "./attachments";
 import { parseMail } from "../../packages/core/mail";
-import { digest, addressOf, Problem } from "./auth";
+import { digest, addressOf, recipientOf, Problem } from "./auth";
 
 export async function acceptMail(
   db: D1Database,
@@ -26,21 +26,38 @@ export async function acceptMail(
   const id = await digest(mailbox + "\n" + (await digest(raw)));
   if (await db.prepare("SELECT 1 FROM messages WHERE id=?").bind(id).first())
     return;
-  const { sender, subject, plain, markdown, attachments } = await parseMail(
-    raw,
-    message.from,
-    Boolean(policy.attachments),
-  );
+  const {
+    sender,
+    subject,
+    plain,
+    markdown,
+    attachments,
+    replyAddress,
+    internetId,
+    threadRefs,
+  } = await parseMail(raw, message.from, Boolean(policy.attachments));
   if (new TextEncoder().encode(plain + markdown).length > 1500000) {
     return message.setReject("Message text exceeds storage limit");
   }
+  const recipient = recipientOf(replyAddress);
   const received = Date.now();
   const batch = [
     db
       .prepare(
-        "INSERT INTO messages(id,mailbox,sender,subject,received,plain,markdown) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+        "INSERT INTO messages(id,mailbox,sender,subject,received,plain,markdown,reply_address,internet_id,thread_refs) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
       )
-      .bind(id, mailbox, sender, subject, received, plain, markdown),
+      .bind(
+        id,
+        mailbox,
+        sender,
+        subject,
+        received,
+        plain,
+        markdown,
+        recipient,
+        internetId,
+        threadRefs,
+      ),
   ];
   if (policy.attachments) batch.push(...storeFiles(db, id, attachments));
   if (policy.destination)

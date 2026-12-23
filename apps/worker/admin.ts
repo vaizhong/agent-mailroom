@@ -1,6 +1,7 @@
 import { settings } from "./settings";
 import {
   type Env,
+  input,
   addressOf,
   audit,
   digest,
@@ -13,15 +14,6 @@ function nameOf(value: unknown, max = 60) {
   if (typeof value !== "string" || !value.trim() || value.length > max)
     throw new Problem(400, "Invalid name");
   return value.trim();
-}
-
-async function input(request: Request) {
-  if (!request.headers.get("content-type")?.startsWith("application/json"))
-    throw new Problem(415, "Use application/json");
-  const body = await request.json<Record<string, unknown>>().catch(() => null);
-  if (!body || typeof body !== "object")
-    throw new Problem(400, "Expected a JSON object");
-  return body;
 }
 
 export async function manage(
@@ -45,7 +37,7 @@ export async function manage(
   if (route === "GET /admin/agents") {
     const { results } = await db
       .prepare(
-        `SELECT a.id,a.name,a.scope,a.attachments,a.created,a.expires,a.revoked,
+        `SELECT a.id,a.name,a.scope,a.attachments,a.outbound,a.created,a.expires,a.revoked,
       json_group_array(g.mailbox) mailboxes FROM agents a JOIN grants g ON g.agent=a.id GROUP BY a.id ORDER BY a.created DESC`,
       )
       .all<
@@ -90,7 +82,16 @@ export async function manage(
       mailboxes,
       days,
       attachments = false,
+      outbound = "none",
     } = await input(request);
+    if (
+      outbound !== "none" &&
+      (scope !== "read" || (outbound !== "reply" && outbound !== "compose"))
+    )
+      throw new Problem(
+        400,
+        "Outbound drafts require read access and a valid permission",
+      );
     if (typeof attachments !== "boolean" || (attachments && scope !== "read"))
       throw new Problem(400, "Attachment access requires read permission");
     if (!Array.isArray(mailboxes) || !mailboxes.length || mailboxes.length > 32)
@@ -121,7 +122,7 @@ export async function manage(
     await db.batch([
       db
         .prepare(
-          "INSERT INTO agents(id,name,key_hash,scope,created,expires,attachments) VALUES(?,?,?,?,?,?,?)",
+          "INSERT INTO agents(id,name,key_hash,scope,created,expires,attachments,outbound) VALUES(?,?,?,?,?,?,?,?)",
         )
         .bind(
           id,
@@ -131,6 +132,7 @@ export async function manage(
           now,
           now + days * 86400000,
           Number(attachments),
+          outbound,
         ),
       ...boxes.map((box) =>
         db.prepare("INSERT INTO grants VALUES(?,?)").bind(id, box),

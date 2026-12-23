@@ -1,4 +1,4 @@
-import PostalMime from "postal-mime";
+import PostalMime, { addressParser } from "postal-mime";
 import { Parser } from "htmlparser2";
 
 const breaks = new Set([
@@ -99,6 +99,21 @@ export function convertHtml(input: string) {
   return { text: compact(text), markdown: compact(md) };
 }
 
+function validId(value: string) {
+  return (
+    value.length <= 254 &&
+    /^<[a-z0-9.!#$%&'*+/=?^_{}|~-]+@[a-z0-9.-]+>$/i.test(value)
+  );
+}
+function references(ids: string, parent: string) {
+  let result = parent;
+  for (const id of ids.split(/\s+/).reverse()) {
+    if (!validId(id) || id === parent) continue;
+    if (result.length + id.length >= 900) break;
+    result = id + " " + result;
+  }
+  return result;
+}
 export async function parseMail(
   raw: Uint8Array,
   envelopeFrom: string,
@@ -108,10 +123,26 @@ export async function parseMail(
     forceRfc822Attachments: true,
     attachmentEncoding: retain ? "base64" : "arraybuffer",
   });
+  const count = (name: string) =>
+    mail.headers.filter((h) => h.key === name).length;
+  const target = count("reply-to") ? "reply-to" : "from";
+  const addresses = mail.headers.filter((h) => h.key === target);
+  const recipients =
+    addresses.length === 1 ? addressParser(addresses[0].value) : [];
+  const replyAddress = recipients.length === 1 ? recipients[0].address : null;
+  const internetId =
+    count("message-id") === 1 && mail.messageId && validId(mail.messageId)
+      ? mail.messageId
+      : null;
   const parts = convertHtml(mail.html ?? "");
   const plain = mail.text?.trim() || parts.text;
   return {
     attachments: mail.attachments,
+    replyAddress,
+    internetId,
+    threadRefs: internetId
+      ? references(mail.references ?? "", internetId)
+      : null,
     sender: (mail.from?.address || envelopeFrom).slice(0, 320),
     subject: (mail.subject?.trim() || "(no subject)").slice(0, 500),
     plain,

@@ -1,6 +1,6 @@
 # Agent 接入参考
 
-[V1.5 附件权限、下载、Webhook 验签与重试](inbound.md)
+[V2.0 拟稿、回复与发信审批](outbound.md) · [V1.5 附件权限、下载、Webhook 验签与重试](inbound.md)
 
 ## MCP
 
@@ -34,6 +34,11 @@
 | `message_search` | `mailbox, q` | 文字匹配发件人和主题，`read` 还会搜索纯文本正文。查询最长 150 字符 |
 | `message_read` | `mailbox, id` | 仅 `read`。`format` 可选 `markdown` 或 `text`。默认 12000 字符，最大 50000，按 `nextOffset` 续读 |
 | `attachment_read` | `mailbox, id, part` | 仅 `read` 并单独授权附件时提供，分段读取 UTF-8 文本。用 `offset` 和 `limit` 控制范围 |
+| `message_compose` | `mailbox, to, subject, text, requestId` | 需 `compose` 权限，提交新邮件待审稿 |
+| `message_reply` | `mailbox, replyToId, text, requestId` | 需 `reply` 或 `compose` 权限，原邮件需支持回复 |
+| `outbox_list` | 无 | 列出自己的稿件，可传 `view` 和 `before` |
+| `outbox_get` | `id` | 获取稿件全文、状态、版本及审批意见 |
+| `outbox_cancel` | `id, revision` | 撤回自己的待审稿 |
 | `message_wait` | `mailbox` | 可传最近一封的 `after`。省略时从调用时开始，约每两秒查一次。`seconds` 默认 20，上限 40。超时返回空列表和 `timedOut: true` |
 
 同一邮箱中，向前翻页将响应 `next` 作为 `before`。增量同步用最近已处理的 ID 作为 `after`，按从旧到新返回，处理完成后保存最后一封的 ID。两个游标互斥。搜索翻页要沿用原查询。等待只适合短任务，长时间循环会产生请求和审计写入。
@@ -45,10 +50,10 @@
 | 方法与路径 | 结果 |
 | --- | --- |
 | `GET /health` | 版本号 |
-| `GET /me` | `id, scope` |
+| `GET /me` | `id, scope, attachments, outbound` |
 | `GET /mailboxes` | `[{address,label,count,latest}]` |
 | `GET /messages?mailbox=…&q=…` | `{items,next}`。列表只给 `id,mailbox,sender,subject,received`。参数同 MCP |
-| `GET /messages/{id}?mailbox=…&format=text` | 邮件头、`content,format,nextOffset,untrusted`。用 `offset` 和 `limit` 分段 |
+| `GET /messages/{id}?mailbox=…&format=text` | 邮件头、`content,format,nextOffset,untrusted,canReply`。用 `offset` 和 `limit` 分段 |
 
 仅管理员可以调用以下接口。管理员请求绝不能配置给 MCP。
 

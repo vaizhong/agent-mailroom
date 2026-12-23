@@ -13,20 +13,29 @@ export function Modal({
   title,
   close,
   children,
+  busy = false,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-label={title}>
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        if (busy) e.preventDefault();
+        else close();
+      }}
+      aria-label={title}
+    >
       <header>
         <h2>{title}</h2>
-        <button aria-label="关闭" onClick={close}>
+        <button disabled={busy} aria-label="关闭" onClick={close}>
           <X />
         </button>
       </header>
@@ -89,6 +98,14 @@ export function Connect({ secret }: { secret?: string }) {
       </p>
       <code className="key">{location.origin}</code>
       <details>
+        <summary>如何让 Agent 写邮件？</summary>
+        <p>
+          新建 Agent 时选择正文读取权限并开启拟稿。用 message_reply 回复或用
+          message_compose
+          新建邮件。管理员在「发信审批」中核对全文，批准或退回。演示模式仅模拟发送。
+        </p>
+      </details>
+      <details>
         <summary>手动配置模板</summary>
         <p>将路径改为本机绝对路径，通过客户端密钥存储注入 Agent 密钥。</p>
         <pre>{config}</pre>
@@ -113,6 +130,7 @@ export function NewItem({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [canWrite, allowWrite] = useState(false);
   const [secret, setSecret] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,6 +142,7 @@ export function NewItem({
           name: data.get("name"),
           mailboxes: data.getAll("boxes"),
           scope: data.get("scope") === "files" ? "read" : data.get("scope"),
+          outbound: data.get("outbound") ?? "none",
           attachments: data.get("scope") === "files",
           days: Number(data.get("days")),
         });
@@ -180,7 +199,10 @@ export function NewItem({
               <div className="duo">
                 <label>
                   读取权限
-                  <select name="scope">
+                  <select
+                    name="scope"
+                    onChange={(e) => allowWrite(e.target.value !== "headers")}
+                  >
                     <option value="headers">仅邮件头</option>
                     <option value="read">邮件头和正文</option>
                     <option value="files">正文和附件</option>
@@ -197,7 +219,21 @@ export function NewItem({
                   </select>
                 </label>
               </div>
-              <p>只授予任务需要的邮箱，最多选择 32 个。授权后也可随时撤销。</p>
+              <label>
+                发信权限
+                <select
+                  key={String(canWrite)}
+                  name="outbound"
+                  disabled={!canWrite}
+                >
+                  <option value="none">
+                    {canWrite ? "关闭" : "仅邮件头无法拟稿"}
+                  </option>
+                  <option value="reply">仅提交回复</option>
+                  <option value="compose">提交新邮件和回复</option>
+                </select>
+              </label>
+              <p>每封邮件都需管理员审批。最多授权 32 个邮箱。</p>
             </>
           ) : (
             <>

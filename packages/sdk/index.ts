@@ -1,5 +1,11 @@
 import type {
   FileData,
+  Compose,
+  Reply,
+  Draft,
+  DraftPage,
+  OutboxQuery,
+  Outbound,
   Mailbox,
   Message,
   Page,
@@ -83,7 +89,37 @@ export class Mailroom {
       id: string;
       scope: Scope | "admin";
       attachments: boolean;
+      outbound: Outbound;
     }>("me", {}, signal);
+  }
+  private postDraft(path: string, data: object, signal?: AbortSignal) {
+    return this.send<Draft>(path, {}, signal, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+  async compose(input: Compose, signal?: AbortSignal) {
+    if (Object.hasOwn(input, "replyToId"))
+      throw new ApiError(400, "Use reply for a threaded message");
+    return this.postDraft("outbox", input, signal);
+  }
+  async reply(input: Reply, signal?: AbortSignal) {
+    if (!input.replyToId)
+      throw new ApiError(400, "A reply needs an original message ID");
+    return this.postDraft("outbox", input, signal);
+  }
+  outbox(params: OutboxQuery = {}, signal?: AbortSignal) {
+    return this.request<DraftPage>("outbox", params, signal);
+  }
+  draft(id: string, signal?: AbortSignal) {
+    return this.request<Draft>("outbox/" + encodeURIComponent(id), {}, signal);
+  }
+  cancel(id: string, revision: string, signal?: AbortSignal) {
+    return this.postDraft(
+      "outbox/" + encodeURIComponent(id) + "/cancel",
+      { revision },
+      signal,
+    );
   }
   mailboxes(signal?: AbortSignal) {
     return this.request<Mailbox[]>("mailboxes", {}, signal);

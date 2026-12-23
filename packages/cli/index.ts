@@ -1,14 +1,22 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { Mailroom } from "../sdk/index";
 
 const [command, mailbox, value, part, path] = process.argv.slice(2);
 async function run() {
   if (!command || command === "--help")
-    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | read <mailbox> <id> | download <mailbox> <id> <part> <path>";
+    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | read <mailbox> <id> | download <mailbox> <id> <part> <path> | compose <file.json> | reply <file.json> | outbox | draft <id> | cancel <id> <revision>";
   const api = new Mailroom(
     process.env.MAILROOM_URL ?? "",
     process.env.MAILROOM_KEY ?? "",
   );
+  if ((command === "compose" || command === "reply") && mailbox) {
+    const input = JSON.parse(await readFile(mailbox, "utf8"));
+    return api[command](input);
+  }
+  if (command === "outbox") return api.outbox();
+  if (command === "draft" && mailbox) return api.draft(mailbox);
+  if (command === "cancel" && mailbox && value)
+    return api.cancel(mailbox, value);
   if (command === "boxes") return api.mailboxes();
   if (command === "list" && mailbox) return api.list({ mailbox });
   if (command === "search" && mailbox && value)

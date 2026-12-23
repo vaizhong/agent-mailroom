@@ -1,3 +1,5 @@
+import type { Outbound } from "./outbox";
+export type * from "./outbox";
 export interface Mailbox {
   address: string;
   label: string;
@@ -6,6 +8,7 @@ export interface Mailbox {
 }
 export type Scope = "headers" | "read";
 export interface Agent {
+  outbound: Outbound;
   attachments: boolean;
   id: string;
   name: string;
@@ -35,6 +38,7 @@ export interface Page {
 }
 export type Format = "markdown" | "text";
 export interface Message extends Summary {
+  canReply: boolean;
   attachments?: FileInfo[];
   format: Format;
   content: string;

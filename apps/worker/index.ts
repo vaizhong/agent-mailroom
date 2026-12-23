@@ -1,3 +1,4 @@
+import { outbox } from "./outbox";
 import { authorize, type Env, Problem } from "./auth";
 import { dispatch } from "./webhooks";
 import { acceptMail } from "./receive";
@@ -17,12 +18,14 @@ function json(data: unknown, status = 200) {
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
-    if (url.pathname === "/v1/health") return json({ version: "1.5.0" });
+    if (url.pathname === "/v1/health") return json({ version: "2.0.0" });
     try {
       if (!url.pathname.startsWith("/v1/"))
         throw new Problem(404, "Unknown endpoint");
       const path = url.pathname.slice(3);
       const actor = await authorize(request, env);
+      if (/^\/(?:admin\/)?outbox(?:\/|$)/.test(path))
+        return json(await outbox(env, actor, request, path));
       if (path.startsWith("/admin/"))
         return json(await manage(env, actor, request, path));
       if (request.method !== "GET")

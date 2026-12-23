@@ -8,3 +8,9 @@
 - For a suspected leak, revoke the key immediately, rotate affected admin secrets and inspect the audit log. Report issues privately to the maintainer of your deployment or repository. Include a minimal synthetic reproduction and version. Never include real mail, credentials or customer addresses.
 
 Attachment storage and Webhook notifications are separate per-mailbox opt-ins. Use a trusted HTTPS endpoint, check signatures on the original request body, reject stale requests and deduplicate by the signed event ID. Treat attachment bytes and names as untrusted. Disabling retention does not purge old files.
+
+## Outbound approval
+
+- The admin bearer token authorizes all approval decisions. Keep it separate from every agent process, profile and MCP host. The API enforces token roles. It cannot prove that a human holds the token. Review each recipient, reply address and full body independently before confirming.
+- Keep the sending domain, Resend key and exact sender allowlist isolated. Approval transmits the envelope, text and threading headers to Resend. Revocation blocks pending decisions but cannot recall accepted messages. D1 retains drafts, rejection reasons and provider IDs.
+- For uncertain results, check the original provider account before any manual retry. Keep the same account during the retry window. Creating another draft creates another provider idempotency key and can duplicate delivery.

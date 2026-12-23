@@ -7,7 +7,11 @@ import { resolve } from "node:path";
 import { localRuntime, deliver } from "./runtime.mjs";
 
 const demo = process.argv.includes("--demo");
-const storage = resolve(".mailroom", demo ? "demo" : "local");
+const preview = demo && process.argv.includes("--preview");
+const storage = resolve(
+  ".mailroom",
+  preview ? "preview-v2" : demo ? "demo" : "local",
+);
 await mkdir(storage, { recursive: true, mode: 0o700 });
 const secret = storage + "/admin-token";
 if (!existsSync(secret))
@@ -15,7 +19,8 @@ if (!existsSync(secret))
     mode: 0o600,
     flag: "wx",
   });
-const { mf, origin, db } = await localRuntime({
+const { mf, origin, db, token } = await localRuntime({
+  demo,
   persist: storage + "/data",
   ...(!demo
     ? {
@@ -89,6 +94,8 @@ if (demo) {
       .bind(sample)
       .run();
   }
+  const { seedDrafts } = await import("./demo-outbox.mjs");
+  await seedDrafts({ db, origin, token }, sample);
 }
 const assets = new Map();
 for (const [path, file, type] of [
@@ -108,7 +115,7 @@ const headers = Object.fromEntries(
       return [line.slice(0, i).trim(), line.slice(i + 1).trim()];
     }),
 );
-const port = Number(process.env.PORT || 8797);
+const port = Number(process.env.PORT || (preview ? 8800 : 8797));
 const host = process.env.MAILROOM_CONTAINER === "1" ? "0.0.0.0" : "127.0.0.1";
 const app = createServer(async (req, res) => {
   try {

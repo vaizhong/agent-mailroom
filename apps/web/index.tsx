@@ -1,3 +1,4 @@
+import "./style.css";
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -15,19 +16,21 @@ import {
   Plus,
   RefreshCw,
   ScrollText,
+  Send,
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
 import { ConsoleApi, describe, stamp } from "./api";
 import { Connect, Modal, NewItem } from "./forms";
+import { Outbox } from "./outbox";
 import { Inbound } from "./inbound";
 import { InboxView } from "./inbox";
 import type { Agent, Mailbox, Entry } from "../../packages/core/contracts";
-import "./style.css";
 
 const pages = {
   boxes: { label: "邮箱", icon: Inbox },
   agents: { label: "Agent", icon: Bot },
+  outbox: { label: "发信审批", icon: Send },
   events: { label: "访问记录", icon: ScrollText },
   connect: { label: "接入指南", icon: CodeXml },
 };
@@ -182,7 +185,14 @@ function Agents({
               </span>
               <span>
                 <b>{a.name}</b>
-                <small>{a.mailboxes.join(" · ")}</small>
+                <small>
+                  {a.mailboxes.join(" · ")}
+                  {a.outbound === "reply"
+                    ? " · 可拟回复"
+                    : a.outbound === "compose"
+                      ? " · 可拟新邮件和回复"
+                      : ""}
+                </small>
               </span>
             </span>
             <span className="count">
@@ -234,6 +244,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     events: Entry[];
   }>();
   const [tick, refresh] = useState(0);
+  const [queueTick, refreshQueue] = useState(0);
   const [modal, show] = useState<"boxes" | "agents" | Agent>();
   const [error, fail] = useState("");
   const reload = () => refresh((t) => t + 1);
@@ -258,6 +269,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     agents: data?.agents.length,
     events: data?.events.length,
     connect: undefined,
+    outbox: undefined,
   };
   const create = tab === "agents" && data?.boxes.length ? "agents" : "boxes";
   const dismiss = () => show(undefined);
@@ -276,7 +288,8 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                 onClick={() => {
                   change(key);
                   open(undefined);
-                  reload();
+                  if (key === "outbox") refreshQueue((t) => t + 1);
+                  else reload();
                 }}
               >
                 <Icon />
@@ -319,7 +332,14 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
               <header className="title">
                 <h1>{pages[tab].label}</h1>
                 {tab !== "connect" && (
-                  <button title="刷新" onClick={reload}>
+                  <button
+                    title="刷新"
+                    onClick={
+                      tab === "outbox"
+                        ? () => refreshQueue((t) => t + 1)
+                        : reload
+                    }
+                  >
                     <RefreshCw />
                   </button>
                 )}
@@ -330,8 +350,10 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                   </button>
                 )}
               </header>
-              {error && <p role="alert">{error}</p>}
-              {tab === "connect" ? (
+              {tab !== "outbox" && error && <p role="alert">{error}</p>}
+              {tab === "outbox" ? (
+                <Outbox api={api} tick={queueTick} />
+              ) : tab === "connect" ? (
                 <div className="panel guide">
                   <Connect />
                 </div>
@@ -379,7 +401,8 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
         <Modal title="撤销访问权限" close={dismiss}>
           <div className="stack">
             <p>
-              撤销后，{modal.name} 的密钥将无法再访问邮箱。已有邮件不会删除。
+              撤销后，{modal.name} 的密钥将无法再访问邮箱。该 Agent
+              的待审邮件也会失效。
             </p>
             <button
               className="primary danger"

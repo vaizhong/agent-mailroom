@@ -9,6 +9,8 @@ export async function localRuntime({
   webhookUrl,
   webhookSecret,
   outboundService,
+  demo = false,
+  mockSender,
   token = randomBytes(32).toString("hex"),
 } = {}) {
   const mf = new Miniflare({
@@ -21,6 +23,10 @@ export async function localRuntime({
     port: 0,
     bindings: {
       ADMIN_TOKEN: token,
+      ...(demo ? { MAILROOM_DEMO: "1" } : {}),
+      ...(outboundService && mockSender
+        ? { RESEND_API_KEY: "synthetic-test-only", OUTBOUND_FROM: mockSender }
+        : {}),
       ...(webhookUrl && webhookSecret
         ? { WEBHOOK_URL: webhookUrl, WEBHOOK_SECRET: webhookSecret }
         : {}),

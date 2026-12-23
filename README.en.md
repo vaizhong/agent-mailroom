@@ -4,9 +4,15 @@
 
 [中文](README.md) · [V1.5.0 release notes](https://github.com/vaizhong/agent-mailroom/releases/tag/v1.5.0) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
 
-A self-hosted, read-only email inbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
+A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
 
-## What's new in V1.5
+## V2.0 local preview
+
+On this branch run `npm ci` and `node scripts/start.mjs --demo --preview`. Open [the preview](http://127.0.0.1:8800/), sign in with `.mailroom/preview-v2/admin-token` and open **发信审批**. Review the two sample drafts and simulate approval or return one for revision. The deployment button targets the default GitHub branch.
+
+Grant `outbound: "reply"` or `"compose"` only to agents with read access. Existing keys default to `"none"`. Agents can submit a single-recipient text draft, track its status and withdraw it while pending. Only an administrator can approve, reject or retry. Messages received before the upgrade lack threading headers. Actual sending requires a dedicated Worker with `RESEND_API_KEY` and an exact address allowlist in `OUTBOUND_FROM`. See the [outbound guide](docs/outbound.md).
+
+## V1.5 inbound features
 
 - **Attachment access** requires both per-mailbox retention and a separate agent grant. Try asking an agent with **正文和附件** to summarize `feedback.txt` from the **Feedback notes** demo message.
 - **Signed Webhooks** deliver a minimal event to an HTTPS receiver. Use `verifyWebhook` from the SDK and deduplicate the signed message ID. The console shows the latest ten deliveries per mailbox.
@@ -16,7 +22,7 @@ On Windows, stop any local demo running from the same checkout before upgrading.
 
 ## Try it locally
 
-With Node.js 22.18+ and npm, run `node setup.mjs demo`. Open [the console](http://127.0.0.1:8797/) and sign in with the contents of `.mailroom/demo/admin-token`. The demo has two synthetic mailboxes and four messages. For Docker, run `docker compose up --build -d --wait` instead and retrieve the token with `docker compose exec mailroom cat /app/.mailroom/demo/admin-token`.
+With Node.js 22.18+ and npm, run `node setup.mjs demo`. Open [the console](http://127.0.0.1:8797/) and sign in with the contents of `.mailroom/demo/admin-token`. The demo has two synthetic mailboxes and five messages. For Docker, run `docker compose up --build -d --wait` instead and retrieve the token with `docker compose exec mailroom cat /app/.mailroom/demo/admin-token`.
 
 1. Select **Agent → 新建 Agent**. Grant only `support@example.test`. Choose **邮件头和正文** to allow body access or keep **仅邮件头** for headers only. Save the one-time agent key.
 2. In another terminal on the MCP client machine, run `node setup.mjs connect` from this project. Accept the default for a same-machine demo or supply your own HTTPS origin. Enter the agent key. Merge the printed server entry into your client's MCP settings.
@@ -40,4 +46,4 @@ V1.5 adds optional attachment retention and signed Webhooks. Both are off by def
 
 For notifications, configure an HTTPS `WEBHOOK_URL` and an independent `WEBHOOK_SECRET` (at least 32 characters) as Worker secrets. Review the destination and opt in each mailbox. The notification contains the event type, mailbox, message ID and receipt time. Verify the raw payload with `verifyWebhook(body, headers, secret)` from `dist/sdk.mjs` and deduplicate by the signed ID. See [the integration example](docs/inbound.md).
 
-V1.5 does not send or forward email, load remote images or call an AI model. Maximum raw size is 8 MiB. Combined extracted bodies are capped at 1,500,000 bytes. Messages and audit events have no automatic expiry. Use dedicated mailboxes, establish a retention policy and treat all mail as untrusted input. Review [security notes](SECURITY.md) before use. Run `npm run typecheck` and `npm test` for local checks.
+Outbound delivery is disabled by default. The Worker never auto-replies, forwards mail, loads remote images or calls an AI model. Maximum raw size is 8 MiB. Combined extracted bodies are capped at 1,500,000 bytes. Messages and audit events have no automatic expiry. Use dedicated mailboxes, establish a retention policy and treat all mail as untrusted input. Review [security notes](SECURITY.md) before use. Run `npm run typecheck` and `npm test` for local checks.
