@@ -75,7 +75,8 @@ export async function storeMail(
     return { skipped: "Message text exceeds storage limit" } as const;
   }
   const recipient = recipientOf(replyAddress);
-  const now = Date.now();
+  // Native timers start at receipt. Historical messages start their timers at import.
+  const started = source ? Date.now() : received;
   // Prefer the nearest known ancestor inside this envelope mailbox.
   const ancestors = threadRefs?.split(" ").slice(0, -1) ?? [];
   const batch = [
@@ -115,7 +116,7 @@ export async function storeMail(
             mailbox,
             id,
             mail,
-            received: now,
+            received: started,
             from,
             imported: !!source,
           },
@@ -131,7 +132,7 @@ export async function storeMail(
         mailbox,
         id,
         category,
-        now,
+        started,
         policy.owner ? "route" : "classify",
       ),
     );

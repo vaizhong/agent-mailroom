@@ -140,6 +140,7 @@ test("Gmail imports a bounded snapshot, increments, never sends, and honors gran
   );
   await run("connect", box, { provider: "gmail", ...oauth }, 409);
   const config = { provider: "gmail", existing: true, ...oauth };
+  const importStarted = Date.now();
   await run("connect", box, config);
   const initial = await settle(box);
   assert.equal(initial.error, null);
@@ -148,13 +149,13 @@ test("Gmail imports a bounded snapshot, increments, never sends, and honors gran
     (await api.request("threads", { mailbox: "*" })).items[0].at,
     received + 1,
   );
-  assert.equal(
-    (await api.automationRuns({ mailbox: box })).items[0].skipped,
-    "imported",
-  );
+  const [importRun] = (await api.automationRuns({ mailbox: box })).items;
+  assert.equal(importRun.skipped, "imported");
+  assert.ok(importRun.created >= importStarted);
   const agent = new Mailroom(origin, assignee.key);
   const [task] = (await agent.tasks({ mailbox: box, view: "mine" })).items;
   assert.equal(task.owner, assignee.id);
+  assert.equal(task.received, received + 1);
   await agent.changeTask({
     mailbox: box,
     id: task.id,
