@@ -1,0 +1,48 @@
+.tone-0 {
+  --tone: #477666;
+  --paper: #e1f2e9;
+}
+.tone-1 {
+  --tone: #7951a2;
+  --paper: #f0e8fa;
+}
+.tone-2 {
+  --tone: #956622;
+  --paper: #fff0cf;
+}
+.tone-3 {
+  --tone: #36649e;
+  --paper: #e2edff;
+}
+.tone-4 {
+  --tone: #a04d62;
+  --paper: #fbe8ed;
+}
+.tone-5 {
+  --tone: #227768;
+  --paper: #daf3f1;
+}
+.tone-6 {
+  --tone: #a35732;
+  --paper: #fae9df;
+}
+.account-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--tone);
+  border-radius: 50%;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: var(--paper);
+  color: var(--tone);
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 50%;
+}

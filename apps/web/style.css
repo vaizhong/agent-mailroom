@@ -3,19 +3,26 @@
 }
 :root {
   font:
-    14px/1.55 Inter,
-    -apple-system,
+    14px/1.55 -apple-system,
     BlinkMacSystemFont,
+    "Segoe UI Variable Text",
     "Segoe UI",
     "PingFang SC",
+    "Noto Sans SC",
+    "Microsoft YaHei UI",
     "Microsoft YaHei",
     sans-serif;
-  color: #172537;
-  background: #f7f8fa;
-  --line: #e1e6eb;
-  --muted: #647386;
-  --ink: #162436;
-  --accent: #245bc7;
+  color: #22262d;
+  background: #f8f9fa;
+  --line: #e8e9ec;
+  --muted: #697180;
+  --ink: #1c2027;
+  --accent: #b94019;
+  --brand: #ef5629;
+  --tint: #fff0e9;
+  --surface: #f6f7f8;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 body,
 h1,
@@ -72,14 +79,14 @@ summary {
   transition: background 0.12s;
 }
 button:hover {
-  background: #eef2f7;
+  background: #eef0f3;
 }
 button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 :focus-visible {
-  outline: 3px solid #8fb0f4;
+  outline: 2px solid #c45125;
   outline-offset: 2px;
 }
 input,
@@ -127,14 +134,14 @@ fieldset {
   accent-color: var(--accent);
 }
 .primary {
-  background: var(--accent);
+  background: var(--ink);
   color: white;
   font-weight: 550;
   padding: 9px 16px;
   box-shadow: 0 1px 3px #10275c18;
 }
 .primary:hover {
-  background: #1d4aa5;
+  background: #383e48;
 }
 .outline {
   align-self: flex-start;
@@ -156,8 +163,7 @@ fieldset {
   min-height: 100dvh;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(ellipse at 50% 0%, #e8effe, transparent 65%), #f6f8fb;
+  background: #f7f7f6;
 }
 .card,
 dialog,
@@ -196,105 +202,30 @@ details p {
   align-items: center;
   gap: 10px;
   font-size: 18px;
+  color: var(--ink);
   font-weight: 700;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.55px;
   white-space: nowrap;
 }
-.brand span {
-  display: grid;
-  place-items: center;
-  background: #f8b964;
-  border-radius: 9px;
-  color: var(--ink);
+.brand-plane {
   width: 32px;
-  height: 32px;
-}
-.brand svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2;
+  height: 30px;
 }
 .shell {
   display: grid;
-  grid-template-columns: 226px minmax(0, 1fr);
+  grid-template-columns: clamp(200px, 16.6vw, 245px) minmax(0, 1fr);
   min-height: 100dvh;
 }
-aside {
-  display: flex;
-  flex-direction: column;
-  background: var(--ink);
-  color: white;
-  padding: 26px 14px;
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100dvh;
+.workspace {
+  min-width: 0;
 }
-aside .brand {
-  padding-inline: 7px;
-}
-.section {
-  margin: 42px 12px 12px;
-  color: #9aaac0;
-  font-size: 12px;
-}
-nav {
-  display: grid;
-  gap: 5px;
-}
-aside button {
-  width: 100%;
-  justify-content: flex-start;
-  gap: 13px;
-  color: #c1ccdb;
-  padding: 11px 13px;
-}
-aside button:hover,
-aside button[aria-current] {
-  background: #2b3d52;
-  color: white;
-}
-aside button[aria-current] svg {
-  color: #ffbf6b;
-}
-aside small {
-  margin-left: auto;
-  color: #bcc9d9;
-}
-.logout {
-  margin-top: auto;
-}
-.top,
 header,
 .record,
 .identity,
-.top span,
 .duo {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.top {
-  height: 64px;
-  justify-content: flex-end;
-  padding-inline: 4vw;
-  background: white;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-}
-.top span {
-  gap: 7px;
-}
-.top svg {
-  color: #287965;
-}
-.top .host {
-  padding-left: 14px;
-  border-left: 1px solid var(--line);
-  color: var(--muted);
-}
-.top button {
-  display: none;
 }
 .content {
   padding: 34px clamp(22px, 4vw, 70px);
@@ -476,36 +407,6 @@ pre,
   .shell {
     display: block;
   }
-  aside {
-    height: auto;
-    padding: 12px 12px 6px;
-    position: static;
-  }
-  aside .brand {
-    font-size: 16px;
-  }
-  nav {
-    display: flex;
-    margin-top: 8px;
-  }
-  nav button {
-    justify-content: center;
-    padding: 10px 4px;
-    font-size: 13px;
-    gap: 6px;
-  }
-  .section,
-  .top,
-  aside small {
-    display: none;
-  }
-  .logout {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    width: auto;
-    font-size: 12px;
-  }
   .content {
     padding: 20px 14px;
   }
@@ -564,21 +465,6 @@ pre,
   }
 }
 @media (max-width: 610px) {
-  nav {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 2px;
-  }
-  nav button {
-    flex-direction: column;
-    gap: 3px;
-    font-size: clamp(11px, 3.2vw, 12px);
-    padding: 7px 0;
-    white-space: nowrap;
-  }
-  nav svg {
-    width: 17px;
-  }
 }
 
 .files {

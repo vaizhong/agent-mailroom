@@ -12,7 +12,7 @@ Bring existing Gmail and Outlook inboxes into the console through OAuth. Connect
 
 ![Separate billing and support conversations for one order](docs/screenshots/unified.png)
 
-Run `node setup.mjs demo:unified`, open the [local demo](http://127.0.0.1:8804/) and sign in with `.mailroom/preview-v24/admin-token`. Search for `1056` and open **最近任务** to transfer a task. This demo uses synthetic mail and rejects real accounts.
+Run `node setup.mjs demo:unified`, open the [local demo](http://127.0.0.1:8804/) and sign in with `.mailroom/preview-v24/admin-token`. Search for `1056`, open the delivery request and choose **转交** below the message to transfer the task. This demo uses synthetic mail and rejects real accounts.
 
 For an existing V2.3 installation, back up D1 and apply `0008_sources.sql` using the original deployment method. To connect real mailboxes, set a separate random 32-byte `MAILROOM_SOURCE_KEY` as 64 hex characters. OAuth also requires the provider's client ID and secret and a Web redirect URI ending in `/oauth`. [Setup, synchronization and permissions](docs/sources.md)
 
@@ -48,7 +48,7 @@ On Windows, stop any local demo running from the same checkout before upgrading.
 
 ## Try it locally
 
-With Node.js 22.18+ and npm, run `node setup.mjs demo`. Open [the console](http://127.0.0.1:8797/) and sign in with the contents of `.mailroom/demo/admin-token`. In a fresh demo, open `support@example.test`, search for `1042`, then try **最近任务** and **审阅草稿**. Simulated sending never delivers mail. Existing demos keep their data. For Docker, run `docker compose up --build -d --wait` instead and retrieve the token with `docker compose exec mailroom cat /app/.mailroom/demo/admin-token`.
+With Node.js 22.18+ and npm, run `node setup.mjs demo`. Open [the console](http://127.0.0.1:8797/) and sign in with the contents of `.mailroom/demo/admin-token`. In a fresh demo, open `support@example.test`, search for `1042`, expand a customer message and try **任务详情** or choose **审阅草稿** to review the reply. Simulated sending never delivers mail. Existing demos keep their data. For Docker, run `docker compose up --build -d --wait` instead and retrieve the token with `docker compose exec mailroom cat /app/.mailroom/demo/admin-token`.
 
 1. Select **Agent → 新建 Agent**. Grant only `support@example.test`. Choose **邮件头和正文** to allow body access or keep **仅邮件头** for headers only. Save the one-time agent key.
 2. In another terminal on the MCP client machine, run `node setup.mjs connect` from this project. Accept the default for a same-machine demo or supply your own HTTPS origin. Enter the agent key. Merge the printed server entry into your client's MCP settings.

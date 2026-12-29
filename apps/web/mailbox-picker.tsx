@@ -1,6 +1,12 @@
 import { unified } from "../../packages/core/sources";
 import { useState } from "react";
-import { Check, ChevronsUpDown, Inbox, Search } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronsUpDown,
+  Inbox,
+  Search,
+} from "lucide-react";
 import { Modal } from "./forms";
 import type { Mailbox } from "../../packages/core/contracts";
 
@@ -57,9 +63,9 @@ export function MailboxPicker({
           show(true);
         }}
       >
-        <Inbox />
+        {!combine && <Inbox />}
         <b>{caption}</b>
-        <ChevronsUpDown />
+        {combine ? <ChevronDown /> : <ChevronsUpDown />}
       </button>
       {open && (
         <Modal title="切换邮箱" close={() => show(false)}>

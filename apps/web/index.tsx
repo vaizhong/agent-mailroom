@@ -1,27 +1,13 @@
 import "./style.css";
-import { Brand, SignIn, lastBox } from "./login";
+import { SignIn, lastBox } from "./login";
+import { pages, WorkspaceNav, type Page } from "./workspace-nav";
 import { MailboxManager } from "./sources/manager";
 import { unified } from "../../packages/core/sources";
 import { ConversationView } from "./conversation";
 import "./navigation.css";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Ellipsis,
-  ArrowLeft,
-  Bot,
-  ListChecks,
-  CodeXml,
-  Inbox,
-  KeyRound,
-  LogOut,
-  Plus,
-  RefreshCw,
-  ScrollText,
-  Send,
-  ShieldCheck,
-  Workflow,
-} from "lucide-react";
+import { ArrowLeft, Bot, KeyRound, Plus, RefreshCw } from "lucide-react";
 import { ConsoleApi, describe, stamp } from "./api";
 import { Connect, Modal, NewItem } from "./forms";
 import { TaskCenter } from "./tasks";
@@ -31,16 +17,6 @@ import { MailboxView } from "./mailbox";
 import type { MailTarget } from "../../packages/core/threads";
 import type { Agent, Mailbox, Entry } from "../../packages/core/contracts";
 
-const pages = {
-  boxes: { label: "邮件", icon: Inbox },
-  tasks: { label: "任务中心", icon: ListChecks },
-  agents: { label: "Agent", icon: Bot },
-  outbox: { label: "发信审批", icon: Send },
-  automation: { label: "智能自动化", icon: Workflow },
-  events: { label: "访问记录", icon: ScrollText },
-  connect: { label: "接入指南", icon: CodeXml },
-};
-type Page = keyof typeof pages;
 function Agents({
   agents,
   revoke,
@@ -119,7 +95,6 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   const [tab, change] = useState<Page>("boxes");
   const [manage, settings] = useState(false);
   const [target, focus] = useState<MailTarget>();
-  const [more, menu] = useState(false);
   const [box, open] = useState(() => sessionStorage.getItem(lastBox) ?? "");
   const [context, setContext] = useState<string>();
   function selectThread(next?: MailTarget) {
@@ -136,8 +111,10 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     function escape(e: KeyboardEvent) {
       if (
         e.key === "Escape" &&
+        !e.isComposing &&
+        !(e.target instanceof HTMLInputElement) &&
         target &&
-        !document.querySelector("dialog[open]")
+        !document.querySelector("dialog[open], .filter-popup")
       )
         leaveThread();
     }
@@ -156,7 +133,6 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     else focus(undefined);
   }
   function navigate(page: Page) {
-    menu(false);
     settings(false);
     selectThread(undefined);
     change(page);
@@ -228,55 +204,30 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     }
   }, [scope]);
   const linked = tab !== "boxes" && target;
-  const secondary: Page[] = ["automation", "agents", "events", "connect"];
+  function selectMailbox(address: string) {
+    open(address);
+    navigate("boxes");
+  }
+  function manageMailboxes() {
+    navigate("boxes");
+    settings(true);
+    reload();
+  }
   return (
     <div className={mailView ? "shell mail-shell" : "shell"}>
-      <aside inert={!!linked}>
-        <Brand />
-        <div className="section">工作空间</div>
-        <nav>
-          {(Object.keys(pages) as Page[]).map((key) => {
-            const Icon = pages[key].icon;
-            return (
-              <button
-                key={key}
-                aria-current={tab === key ? "page" : undefined}
-                className={secondary.includes(key) ? "secondary-nav" : ""}
-                onClick={() => navigate(key)}
-              >
-                <Icon />
-                {pages[key].label}
-                {key === "boxes" || key === "agents" ? (
-                  <small>{counts[key]}</small>
-                ) : null}
-              </button>
-            );
-          })}
-          <button
-            className="mobile-more"
-            aria-current={secondary.includes(tab) ? "page" : undefined}
-            onClick={() => menu(true)}
-          >
-            <Ellipsis />
-            更多
-          </button>
-        </nav>
-        <button className="logout" onClick={exit}>
-          <LogOut />
-          退出登录
-        </button>
-      </aside>
+      <WorkspaceNav
+        tab={tab}
+        mailbox={scope}
+        boxes={data?.boxes ?? []}
+        agentCount={counts.agents}
+        linked={!!linked}
+        managing={tab === "boxes" && !mailView}
+        select={selectMailbox}
+        manage={manageMailboxes}
+        navigate={navigate}
+        exit={exit}
+      />
       <main className="workspace">
-        <div className="top">
-          <span>
-            <ShieldCheck />
-            管理员
-          </span>
-          <span className="host">{location.host}</span>
-          <button title="退出登录" onClick={exit}>
-            <LogOut />
-          </button>
-        </div>
         <section className="content">
           {scope && data && (
             <div className="mail-container" hidden={!mailView}>
@@ -287,18 +238,12 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                 boxes={data.boxes}
                 mailbox={scope}
                 agents={data.agents}
-                selectBox={(address) => {
-                  open(address);
-                  selectThread(undefined);
-                }}
+                selectBox={selectMailbox}
+                previewMailbox={setContext}
                 target={mailView ? target : undefined}
                 leave={leaveThread}
                 select={selectThread}
-                manage={() => {
-                  selectThread(undefined);
-                  settings(true);
-                  reload();
-                }}
+                manage={manageMailboxes}
               />
             </div>
           )}
@@ -419,30 +364,6 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
           )}
         </section>
       </main>
-      {more && (
-        <Modal title="更多" close={() => menu(false)}>
-          <div className="extra-links">
-            {secondary.map((key) => {
-              const Icon = pages[key].icon;
-              return (
-                <button key={key} onClick={() => navigate(key)}>
-                  <Icon />
-                  {pages[key].label}
-                </button>
-              );
-            })}
-            <button
-              onClick={() => {
-                menu(false);
-                exit();
-              }}
-            >
-              <LogOut />
-              退出登录
-            </button>
-          </div>
-        </Modal>
-      )}
       {typeof modal === "string" && (
         <NewItem
           boxes={data?.boxes ?? []}

@@ -1,0 +1,142 @@
+.thread-actions,
+.thread-tools,
+.thread-step {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.thread-actions {
+  flex: none;
+  min-height: 73px;
+  padding: 10px calc(var(--pad) - 9px);
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.thread-actions button {
+  color: #4a515e;
+  gap: 7px;
+  font-size: 14px;
+  padding-inline: 9px;
+  white-space: nowrap;
+}
+.thread-actions button:hover:not(:disabled) {
+  color: var(--ink);
+}
+.thread-actions svg {
+  width: 18px;
+  height: 18px;
+}
+@media (min-width: 781px) {
+  .thread-actions .thread-back:has(+ .thread-step) {
+    display: none;
+  }
+}
+.thread-step {
+  order: 1;
+  margin-left: auto;
+  gap: 0;
+}
+.thread-step > span {
+  margin-right: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+@container reader (max-width:660px) {
+  .thread-actions {
+    gap: 1px;
+    padding-inline: 14px;
+    min-height: 65px;
+  }
+  .thread-actions button {
+    padding-inline: 7px;
+    gap: 6px;
+  }
+}
+@container reader (max-width:560px) {
+  .thread-actions {
+    padding: 4px 8px;
+  }
+  .thread-tools {
+    flex: 1;
+    justify-content: space-around;
+    gap: 0;
+  }
+  .thread-tools button {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    padding-inline: 5px;
+    min-width: 46px;
+  }
+  .thread-step button {
+    min-height: 44px;
+    min-width: 38px;
+  }
+  .thread-step > span {
+    margin-inline: 6px 0;
+  }
+}
+@media (max-width: 780px) {
+  .mail-layout > .conversation,
+  .linked-thread > .conversation {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .thread-scroll {
+    grid-column: 1/-1;
+    grid-row: 2;
+    border-top: 1px solid var(--line);
+  }
+  .thread-actions {
+    display: contents;
+  }
+  .thread-actions .thread-back {
+    display: flex;
+    margin: 5px 9px;
+    min-height: 44px;
+    font-size: 15px;
+    gap: 9px;
+  }
+  .thread-step {
+    grid-area: 1/2;
+    margin-right: 10px;
+  }
+  .thread-step > span {
+    margin: 0 8px;
+  }
+  .thread-step button {
+    height: 44px;
+    width: 44px;
+  }
+  .thread-actions svg {
+    width: 20px;
+    height: 20px;
+  }
+  .thread-tools {
+    grid-row: 3;
+    grid-column: 1/-1;
+    border-top: 1px solid var(--line);
+    padding-inline: 7px;
+  }
+  .thread-tools button {
+    flex: 1;
+    flex-direction: column;
+    font-size: 12px;
+    gap: 4px;
+    min-height: 61px;
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 780px) and (max-height: 500px) {
+  .thread-tools button {
+    min-height: 43px;
+    flex-direction: row;
+  }
+  .thread-actions .thread-back {
+    margin-block: 0;
+  }
+}

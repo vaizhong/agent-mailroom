@@ -1,0 +1,265 @@
+.workspace-nav {
+  height: 100dvh;
+  min-width: 0;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f7f7f6;
+  border-right: 1px solid var(--line);
+  padding: 0 13px;
+  color: #484c55;
+}
+.workspace-nav .brand {
+  height: 79px;
+  padding-left: 9px;
+  flex: none;
+}
+.workspace-nav .section {
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  color: #696f7a;
+  margin: 18px 12px 10px;
+}
+.nav-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+.workspace-nav nav,
+.nav-support {
+  display: grid;
+  gap: 3px;
+}
+.workspace-nav button {
+  font-size: 14px;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 43px;
+  padding: 9px 13px;
+  width: 100%;
+  text-align: left;
+  border-radius: 9px;
+}
+.workspace-nav button svg {
+  width: 18px;
+  height: 18px;
+  color: #636974;
+}
+.workspace-nav button[aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+.workspace-nav button[aria-current] svg {
+  color: var(--brand);
+}
+.workspace-nav button:hover {
+  background: #ececea;
+  color: var(--ink);
+}
+.workspace-nav nav small {
+  margin-left: auto;
+  color: inherit;
+  font-size: 12px;
+}
+.workspace-nav button:focus-visible,
+.mail-open:focus-visible {
+  outline-offset: -2px;
+}
+.nav-accounts {
+  margin-top: 22px;
+  border-top: 1px solid #e8e8e6;
+}
+.nav-accounts .section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 15px 4px 6px 12px;
+}
+.workspace-nav .section .nav-manage {
+  width: auto;
+  min-height: 32px;
+  gap: 5px;
+  font-size: 12.5px;
+  padding: 4px 8px;
+}
+.workspace-nav .nav-manage svg {
+  width: 15px;
+  height: 15px;
+}
+
+.nav-account {
+  margin-bottom: 4px;
+}
+.nav-account .account-dot {
+  margin-inline: 4px;
+}
+.nav-account span,
+.nav-user > span:last-of-type {
+  display: grid;
+  min-width: 0;
+}
+.nav-account b {
+  font-weight: 550;
+}
+.nav-account b,
+.nav-account small,
+.nav-user small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nav-account small,
+.nav-user small {
+  color: #686e78;
+  font-weight: 400;
+}
+.nav-support {
+  padding-block: 14px;
+}
+.nav-user {
+  border-top: 1px solid #e5e5e4;
+  padding: 18px 4px 18px 9px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: 550;
+  color: var(--ink);
+}
+.admin-icon {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  flex: none;
+  background: #fff;
+  border: 1px solid #e0e1e4;
+  border-radius: 50%;
+  color: #48515e;
+}
+.admin-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.workspace-nav .logout {
+  width: 36px;
+  margin-left: auto;
+  padding: 8px;
+  min-height: 36px;
+  justify-content: center;
+}
+.nav-mobile,
+.mobile-more {
+  display: none;
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  .workspace-nav {
+    padding-inline: 9px;
+  }
+  .workspace-nav .brand {
+    font-size: 16px;
+    gap: 7px;
+  }
+  .brand-plane {
+    width: 27px;
+    height: 26px;
+  }
+  .workspace-nav button {
+    padding-inline: 9px;
+    gap: 9px;
+  }
+}
+@media (min-width: 901px) and (max-height: 750px) {
+  .workspace-nav .brand {
+    height: 57px;
+  }
+  .workspace-nav .section {
+    margin-top: 9px;
+    margin-bottom: 6px;
+  }
+  .workspace-nav button {
+    min-height: 36px;
+    padding-block: 7px;
+  }
+  .nav-accounts {
+    margin-top: 12px;
+  }
+  .nav-account {
+    margin: 0;
+  }
+  .nav-support,
+  .nav-user {
+    padding-block: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .workspace-nav {
+    z-index: 3;
+    position: fixed;
+    inset: auto 0 0;
+    height: auto;
+    padding: 0 5px env(safe-area-inset-bottom);
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: #fff;
+  }
+  .nav-scroll {
+    overflow: visible;
+  }
+  .workspace-nav .brand,
+  .nav-desktop,
+  .workspace-nav .section,
+  .nav-accounts,
+  .nav-support,
+  .nav-user,
+  .workspace-nav .secondary-nav {
+    display: none;
+  }
+  .nav-mobile {
+    display: inline;
+  }
+  .workspace-nav nav {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+  .workspace-nav nav button {
+    display: flex;
+    min-height: 60px;
+    padding: 7px 2px;
+    justify-content: center;
+    flex-direction: column;
+    font-size: 12px;
+    gap: 3px;
+    color: #626a77;
+  }
+  .workspace-nav nav .secondary-nav {
+    display: none;
+  }
+  .workspace-nav nav button[aria-current],
+  .workspace-nav nav button[data-active] {
+    background: white;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .workspace-nav nav button[data-active] svg {
+    color: var(--brand);
+  }
+  .workspace-nav nav button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .workspace-nav nav button:active {
+    background: var(--surface);
+  }
+}
+@media (max-height: 510px) and (min-width: 901px) {
+  .workspace-nav {
+    overflow: auto;
+  }
+  .nav-scroll {
+    flex: none;
+  }
+}

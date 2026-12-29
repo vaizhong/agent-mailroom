@@ -14,7 +14,7 @@
 
 ![订单 1056 在财务邮箱与售后邮箱交给不同 Agent](docs/screenshots/unified.png)
 
-运行 `node setup.mjs demo:unified`，打开[本地演示](http://127.0.0.1:8804/)，用 `.mailroom/preview-v24/admin-token` 登录。搜索 `1056` 查看两条独立会话，打开 **最近任务** 试用转交。
+运行 `node setup.mjs demo:unified`，打开[本地演示](http://127.0.0.1:8804/)，用 `.mailroom/preview-v24/admin-token` 登录。搜索 `1056` 查看两条独立会话。打开变更送货时间的来信，在正文下方点 **转交**，选择物流助手。
 
 [连接真实邮箱](docs/sources.md)需要在非演示实例配置接入密钥。Gmail 和 Outlook 使用 OAuth，QQ 和 163 使用 IMAP 客户端授权码。只读导入收件箱，导入邮件不触发自动回执或 Webhook。演示数据为虚构内容。[查看四个模拟账号的分派界面](docs/screenshots/sources.png)
 
@@ -28,7 +28,7 @@
 
 真实邮箱默认关闭自动化。模板回复需要单独开放发件地址，管理员须确认固定收件人、主题和纯文本。Agent 自由拟写的草稿仍需逐封审批。[规则、定时任务和 API](docs/automation.md)
 
-![V2.2 物流客服示例，左侧是会话列表，右侧是来信、任务和审批入口](docs/screenshots/mailbox.png)
+![物流客服示例，左侧是会话列表，右侧是来信、任务和审批入口](docs/screenshots/mailbox.png)
 
 ## 快速体验
 
@@ -39,8 +39,8 @@ node setup.mjs demo
 ```
 
 1. 打开[本地邮箱](http://127.0.0.1:8797/)，复制 `.mailroom/demo/admin-token` 文件中的令牌登录。演示数据保存在本机，发信只做模拟。
-2. 在全新演示中选择 `support@example.test`，搜索 `1042`。打开客户追问签收方式的来信，点 **最近任务** 查看负责人，点 **审阅草稿** 核对收件人和回复。
-3. 批准模拟发送后从 **已发送** 查看同一会话，也可以退回并填写修改意见。旧版演示库保留原数据，可用[独立示例](docs/mailbox.md)体验新流程。
+2. 在全新演示中选择 `support@example.test`，搜索 `1042`。在会话中展开客户追问签收方式的来信，点 **任务详情** 查看负责人，点 **审阅草稿** 核对收件人和回复。
+3. 批准模拟发送后从 **筛选 → 已发送** 查看同一会话，也可以退回并填写修改意见。旧版演示库保留原数据，可用[独立示例](docs/mailbox.md)体验新流程。
 
 ## V2.2 的日常操作
 

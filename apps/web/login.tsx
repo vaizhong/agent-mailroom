@@ -1,13 +1,17 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, CircleHelp, Eye, EyeOff, Mail } from "lucide-react";
+import { ArrowRight, CircleHelp, Eye, EyeOff } from "lucide-react";
 import { ConsoleApi, describe } from "./api";
 
 export function Brand() {
   return (
     <div className="brand">
-      <span>
-        <Mail />
-      </span>
+      <svg className="brand-plane" viewBox="0 0 42 38" aria-hidden="true">
+        <path
+          fill="#f65320"
+          d="M0 13.8 41.5 0 14.9 19.7zM16.8 21.7 41.5 0 29.7 35.8 22 27z"
+        />
+        <path fill="#c7340c" d="m16.8 21.7.1 12.1 5.1-6.8z" />
+      </svg>
       Agent Mailroom
     </div>
   );

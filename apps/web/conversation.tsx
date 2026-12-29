@@ -1,21 +1,7 @@
 import { useEffect, useState, useRef } from "react";
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowLeft,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Mail,
-  MailOpen,
-  Paperclip,
-  Star,
-  Tag,
-  ClipboardCheck,
-  Send,
-  X,
-} from "lucide-react";
-import { ConsoleApi, describe, stamp } from "./api";
+import { Send, X } from "lucide-react";
+import { Toolbar } from "./mail/toolbar";
+import { ConsoleApi, describe } from "./api";
 import type { Agent } from "../../packages/core/contracts";
 import type {
   MailAction,
@@ -27,7 +13,8 @@ import type {
 import { Modal } from "./forms";
 import { TaskDialog } from "./tasks";
 import { labels, Review } from "./outbox";
-import { Incoming, Outgoing } from "./inbox";
+import { Letter } from "./mail/letter";
+import "./mail/conversation.css";
 
 function TagEditor({
   active,
@@ -103,91 +90,6 @@ function TagEditor({
   );
 }
 
-function Letter({
-  api,
-  item,
-  mailbox,
-  initial,
-  shortcut,
-  task,
-  review,
-  busy,
-}: {
-  api: ConsoleApi;
-  item: MailEntry;
-  mailbox: string;
-  initial: boolean;
-  shortcut: boolean;
-  task: () => void;
-  review: () => void;
-  busy: boolean;
-}) {
-  const [expanded, toggle] = useState(initial);
-  const article = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (
-      initial &&
-      article.current &&
-      article.current.getBoundingClientRect().top > window.innerHeight * 0.7
-    )
-      article.current.scrollIntoView({ block: "start" });
-  }, [initial]);
-  const incoming = item.state === "received";
-  return (
-    <article
-      ref={article}
-      className={"letter " + (incoming ? "received" : "outgoing")}
-    >
-      <button
-        aria-expanded={expanded}
-        className="letter-head"
-        onClick={() => toggle(!expanded)}
-      >
-        <span className="avatar">
-          {incoming ? item.peer[0]?.toUpperCase() : <Send />}
-        </span>
-        <span className="letter-who">
-          <b dir="auto">{incoming ? item.peer : "发给 " + item.peer}</b>
-          <small>
-            {incoming ? "收到" : labels[item.state as keyof typeof labels]} ·{" "}
-            {stamp(item.at)}
-            {item.task && <ClipboardCheck />}
-            {item.files && <Paperclip />}
-          </small>
-        </span>
-        {expanded ? <ChevronDown /> : <ChevronRight />}
-      </button>
-      {expanded && (
-        <div className="letter-body">
-          {incoming ? (
-            <Incoming api={api} mailbox={mailbox} id={item.id} />
-          ) : (
-            <Outgoing key={item.state} api={api} id={item.id} />
-          )}
-        </div>
-      )}
-      {expanded && !shortcut && (
-        <footer>
-          {incoming ? (
-            <button disabled={busy} onClick={task}>
-              <ClipboardCheck />
-              {item.task ? "处理任务" : "创建任务并分派"}
-            </button>
-          ) : (
-            <button
-              className={item.state === "pending" ? "primary" : ""}
-              onClick={review}
-            >
-              <Send />
-              {item.state === "pending" ? "审阅草稿" : "审批记录"}
-            </button>
-          )}
-        </footer>
-      )}
-    </article>
-  );
-}
-
 export function ConversationView({
   api,
   agents,
@@ -195,6 +97,7 @@ export function ConversationView({
   options,
   back,
   origin,
+  autoRead = true,
   refresh,
   updateList,
   tick,
@@ -208,6 +111,7 @@ export function ConversationView({
   options: string[];
   back: () => void;
   origin?: string;
+  autoRead?: boolean;
   refresh: () => void;
   updateList: (flags: MailFlags) => void;
   tick: number;
@@ -220,7 +124,7 @@ export function ConversationView({
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const [modal, open] = useState<
-    "labels" | { type: "task" | "draft"; id: string }
+    "labels" | { type: "task" | "draft"; id: string; assign?: boolean }
   >();
   const [version, bump] = useState(0);
   const opened = useRef(false);
@@ -234,8 +138,8 @@ export function ConversationView({
       .then(async (page) => {
         if (c.signal.aborted) return;
         set(page);
-        const first = !opened.current;
-        opened.current = true;
+        const first = autoRead && !opened.current;
+        if (autoRead) opened.current = true;
         if (page.unread && first) {
           wait(true);
           try {
@@ -256,7 +160,7 @@ export function ConversationView({
         if (!c.signal.aborted) fail(describe(e));
       });
     return () => c.abort();
-  }, [api, url, mailbox, id, version, tick]);
+  }, [api, url, mailbox, id, version, tick, autoRead]);
   function sync() {
     open(undefined);
     bump((n) => n + 1);
@@ -289,7 +193,7 @@ export function ConversationView({
       wait(false);
     }
   }
-  async function task(item: MailEntry) {
+  async function task(item: MailEntry, assign = false) {
     if (!item.task) {
       wait(true);
       fail("");
@@ -318,7 +222,7 @@ export function ConversationView({
         wait(false);
       }
     }
-    open({ type: "task", id: item.id });
+    open({ type: "task", id: item.id, assign });
   }
   async function older() {
     if (!data?.next) return;
@@ -340,142 +244,77 @@ export function ConversationView({
     }
   }
   const pending = data?.items.find((item) => item.state === "pending");
-  const recentTask = data?.items.find((item) => item.task);
   const current = data?.items.find((i) => i.id === id) ?? data?.items[0];
   return (
     <section className="conversation" aria-label="会话详情">
-      <div className="thread-actions">
-        <button onClick={back} title="返回列表" className="thread-back">
-          <ArrowLeft />
-          <span>{origin ?? "列表"}</span>
-        </button>
-        {step && position >= 0 && (
-          <div className="thread-step">
-            <button
-              title="上一会话 (K)"
-              aria-label="上一会话"
-              disabled={position === 0}
-              onClick={() => step(-1)}
-            >
-              <ChevronLeft />
-            </button>
-            <button
-              title="下一会话 (J)"
-              aria-label="下一会话"
-              disabled={position === length - 1}
-              onClick={() => step(1)}
-            >
-              <ChevronRight />
-            </button>
-          </div>
+      <Toolbar
+        origin={origin}
+        back={back}
+        step={step}
+        position={position}
+        length={length}
+        data={data}
+        busy={busy}
+        change={change}
+        editTags={() => open("labels")}
+      />
+      <div className="thread-scroll">
+        {error && <p role="alert">{error}</p>}
+        {notice && (
+          <p role="status" className="thread-notice">
+            {notice}
+          </p>
         )}
-        {data && (
-          <>
-            <button
-              disabled={busy}
-              title={data.starred ? "取消星标" : "添加星标"}
-              className={data.starred ? "gold" : ""}
-              onClick={() =>
-                change({ action: data.starred ? "unstar" : "star" })
-              }
-            >
-              <Star />
-            </button>
-            <button
-              disabled={busy}
-              title="编辑标签"
-              onClick={() => open("labels")}
-            >
-              <Tag />
-            </button>
-            {!!data.through && (
-              <>
-                <button
-                  disabled={busy}
-                  title={data.unread ? "标为已读" : "标为未读"}
-                  onClick={() =>
-                    change({ action: data.unread ? "read" : "unread" })
-                  }
-                >
-                  {data.unread ? <MailOpen /> : <Mail />}
-                </button>
-                <button
-                  disabled={busy}
-                  title={data.archived ? "移回收件箱" : "归档"}
-                  onClick={() =>
-                    change({ action: data.archived ? "restore" : "archive" })
-                  }
-                >
-                  {data.archived ? <ArchiveRestore /> : <Archive />}
-                </button>
-              </>
+        {data && current ? (
+          <div className="timeline">
+            <h2 dir="auto">{current.subject}</h2>
+            {(pending || data.labels.length > 0) && (
+              <div className="thread-shortcuts">
+                {pending && (
+                  <button
+                    className="primary"
+                    onClick={() => open({ type: "draft", id: pending.id })}
+                  >
+                    <Send />
+                    审阅草稿
+                  </button>
+                )}
+                {data.labels.length > 0 && (
+                  <div className="tag-list">
+                    {data.labels.map((t) => (
+                      <button key={t} onClick={() => open("labels")}>
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-          </>
+            {data.items.map((item) => (
+              <Letter
+                key={item.id}
+                api={api}
+                mailbox={mailbox}
+                item={item}
+                busy={busy}
+                initial={item.id === current.id}
+                shortcut={item.id === pending?.id}
+                agents={agents}
+                version={version + tick}
+                task={(assign) => task(item, assign)}
+                review={() => open({ type: "draft", id: item.id })}
+              />
+            ))}
+            {data.next && (
+              <button className="more" disabled={busy} onClick={older}>
+                查看更早的邮件
+              </button>
+            )}
+          </div>
+        ) : (
+          !error && <p className="center">正在打开会话…</p>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
-      {notice && (
-        <p role="status" className="thread-notice">
-          {notice}
-        </p>
-      )}
-      {data && current ? (
-        <div className="timeline">
-          <div className="conversation-mailbox">{mailbox}</div>
-          <h2 dir="auto">{current.subject}</h2>
-          {(pending || recentTask || data.labels.length > 0) && (
-            <div className="thread-shortcuts">
-              {pending && (
-                <button
-                  className="primary"
-                  onClick={() => open({ type: "draft", id: pending.id })}
-                >
-                  <Send />
-                  审阅草稿
-                </button>
-              )}
-              {recentTask && (
-                <button
-                  className="outline"
-                  onClick={() => open({ type: "task", id: recentTask.id })}
-                >
-                  <ClipboardCheck />
-                  最近任务
-                </button>
-              )}
-              {data.labels.length > 0 && (
-                <div className="tag-list">
-                  {data.labels.map((t) => (
-                    <button key={t} onClick={() => open("labels")}>
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-          {data.items.map((item) => (
-            <Letter
-              key={item.id}
-              api={api}
-              mailbox={mailbox}
-              item={item}
-              busy={busy}
-              initial={item.id === current.id}
-              shortcut={item.id === pending?.id || item.id === recentTask?.id}
-              task={() => task(item)}
-              review={() => open({ type: "draft", id: item.id })}
-            />
-          ))}
-          {data.next && (
-            <button className="more" disabled={busy} onClick={older}>
-              查看更早的邮件
-            </button>
-          )}
-        </div>
-      ) : (
-        !error && <p className="center">正在打开会话…</p>
-      )}
       {modal === "labels" && data ? (
         <TagEditor
           active={data.labels}
@@ -490,6 +329,7 @@ export function ConversationView({
           api={api}
           agents={agents}
           task={{ mailbox, id: modal.id }}
+          assignOnly={modal.assign}
           close={() => open(undefined)}
           changed={() => {
             notify("任务与审批状态已更新");

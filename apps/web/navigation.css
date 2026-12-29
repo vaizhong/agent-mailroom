@@ -34,9 +34,7 @@
   color: #842424;
   background: #ffe9e9;
 }
-.mobile-more {
-  display: none;
-}
+
 .mail-container {
   height: 100%;
   min-height: 0;
@@ -46,7 +44,6 @@
   inset: 0;
   background: #f7f9fc;
   z-index: 5;
-  --pad: clamp(16px, 2vw, 32px);
 }
 .linked-thread .conversation {
   height: 100%;
@@ -71,17 +68,13 @@ body:has(dialog[open]) {
   white-space: nowrap;
   margin-left: auto;
 }
-.mail-head .box-switch,
 .task-bar .box-switch {
   min-width: 0;
-  width: min(32%, 360px);
   justify-content: space-between;
   background: #f5f7fa;
   border: 1px solid #e4eaf0;
   color: var(--ink);
   height: 42px;
-}
-.task-bar .box-switch {
   width: min(100%, 360px);
   flex: 0 1 360px;
 }
@@ -124,7 +117,7 @@ body:has(dialog[open]) {
 }
 .switch-list button.highlight,
 .switch-list button:hover {
-  background: #f0f5fc;
+  background: var(--tint);
 }
 .switch-list button[aria-current] {
   color: var(--accent);
@@ -156,56 +149,8 @@ kbd {
   margin-left: 10px;
 }
 @media (max-width: 900px) {
-  .shell aside {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 0 4px env(safe-area-inset-bottom);
-    background: #fff;
-    border-top: 1px solid var(--line);
-    z-index: 2;
-  }
   .shell:not(.mail-shell) .workspace {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom));
-  }
-  .mail-shell:not(:has(.reading)) .workspace {
-    padding-bottom: calc(59px + env(safe-area-inset-bottom));
-  }
-  .shell aside .brand,
-  .shell .logout,
-  .shell nav .secondary-nav {
-    display: none;
-  }
-  .shell nav {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0;
-    margin: 0;
-  }
-  .shell nav button {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    min-height: 58px;
-    font-size: 12px;
-    padding: 6px 0;
-    color: #63738b;
-  }
-  .shell nav svg {
-    width: 20px;
-    height: 20px;
-  }
-  .shell nav button[aria-current],
-  .shell nav button[aria-current] svg {
-    color: var(--accent);
-    background: white;
-    font-weight: 650;
-  }
-  .shell nav button:active {
-    background: #edf4ff;
+    padding-bottom: calc(65px + env(safe-area-inset-bottom));
   }
   .extra-links button {
     font-size: 16px;
@@ -242,29 +187,11 @@ kbd {
     display: none;
   }
 }
-@media (min-width: 761px) and (max-width: 900px) {
-  .mail-shell:has(.reading) .workspace {
-    padding-bottom: 59px;
-  }
-}
 @media (max-width: 760px) {
-  .mail-head .box-switch {
-    width: 100%;
-    background: white;
-    border-color: transparent;
-    padding-inline: 3px;
-    gap: 6px;
-    font-size: 15px;
-  }
-  .mail-head .box-switch svg:first-child {
-    color: var(--accent);
-  }
   .task-bar .box-switch svg:first-child {
     display: none;
   }
-  .mail-head button {
-    min-height: 40px;
-  }
+
   .login {
     padding: 16px;
   }

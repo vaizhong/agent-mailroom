@@ -15,7 +15,6 @@ import type {
   Agent,
   Mailbox,
   Task,
-  TaskEvent,
   TaskPage,
   TaskState,
 } from "../../packages/core/contracts";
@@ -23,14 +22,8 @@ import { ConsoleApi, describe, stamp } from "./api";
 import { Rules } from "./task-rules";
 import { Modal } from "./forms";
 import { Incoming } from "./inbox";
+import { taskViews as views, useTaskDetail } from "./task-detail";
 
-const views = {
-  all: "全部",
-  open: "待认领",
-  working: "处理中",
-  reminded: "需跟进",
-  done: "已完成",
-};
 const actions: Record<string, string> = {
   create: "加入任务",
   classify: "自动分类",
@@ -44,7 +37,6 @@ const actions: Record<string, string> = {
   complete: "完成",
   reopen: "重新打开",
 };
-type Detail = { task: Task; events: TaskEvent[]; pending?: string | null };
 
 export function TaskDialog({
   jump,
@@ -53,32 +45,23 @@ export function TaskDialog({
   agents,
   close,
   changed,
+  assignOnly = false,
 }: {
   api: ConsoleApi;
   task: MailTarget;
+  assignOnly?: boolean;
   jump?: (target: MailTarget) => void;
   agents: Agent[];
   close: () => void;
   changed: () => void;
 }) {
-  const [detail, set] = useState<Detail>();
   const [owner, assign] = useState("");
   const [note, write] = useState("");
   const [busy, wait] = useState(false);
   const [review, reviewing] = useState(false);
   const [reading, read] = useState(false);
-  const [error, fail] = useState("");
   const { id, mailbox } = task;
-  useEffect(() => {
-    const c = new AbortController();
-    api
-      .task(mailbox, id, c.signal)
-      .then(set)
-      .catch((e) => {
-        if (!c.signal.aborted) fail(describe(e));
-      });
-    return () => c.abort();
-  }, [api, id, mailbox]);
+  const { detail, error, fail } = useTaskDetail(api, mailbox, id);
   if (!detail)
     return (
       <Modal title="任务详情" close={close}>
@@ -100,6 +83,12 @@ export function TaskDialog({
   const options = taskAgents(agents, mailbox).filter(
     (a) => a.id !== current.owner,
   );
+  const picking = assignOnly && !detail.pending && current.state !== "done";
+  const title = picking
+    ? current.owner
+      ? "转交任务"
+      : "分派任务"
+    : "任务详情";
   async function decide(action: string) {
     wait(true);
     fail("");
@@ -122,7 +111,7 @@ export function TaskDialog({
     }
   }
   return (
-    <Modal title={reading ? "原邮件" : "任务详情"} close={close} busy={busy}>
+    <Modal title={reading ? "原邮件" : title} close={close} busy={busy}>
       <div className="stack task-detail">
         {reading ? (
           <>
@@ -158,10 +147,12 @@ export function TaskDialog({
                 {views[current.state]}
                 {current.ownerName && " · " + current.ownerName}
               </span>
-              <button disabled={busy} onClick={() => read(true)}>
-                <MailOpen />
-                原邮件
-              </button>
+              {!picking && (
+                <button disabled={busy} onClick={() => read(true)}>
+                  <MailOpen />
+                  原邮件
+                </button>
+              )}
             </div>
             {current.flow === "waiting" && (
               <p className="notice">
@@ -202,77 +193,86 @@ export function TaskDialog({
                   </button>
                 ) : (
                   <>
-                    <div className="task-line">
-                      <select
-                        aria-label="选择负责人"
-                        value={owner}
-                        disabled={!options.length}
-                        onChange={(e) => assign(e.target.value)}
-                      >
-                        <option value="">
-                          {options.length ? "选择负责人" : "暂无可分派的 Agent"}
-                        </option>
-                        {options.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.name} · {a.id.slice(0, 6)}
-                            {a.outbound === "none"
-                              ? " · 不可拟稿"
-                              : " · 可拟回复"}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        disabled={busy || !owner}
-                        className="primary"
-                        onClick={() => decide("assign")}
-                      >
-                        {current.owner ? "转交" : "分派"}
-                      </button>
-                    </div>
-                    {!options.length && !current.owner && (
-                      <p>在「Agent」中创建拥有该邮箱任务协作权限的密钥。</p>
+                    {options.length > 0 && (
+                      <div className="task-line">
+                        <select
+                          aria-label="选择负责人"
+                          autoFocus={picking}
+                          value={owner}
+                          disabled={busy}
+                          onChange={(e) => assign(e.target.value)}
+                        >
+                          <option value="">选择负责人</option>
+                          {options.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name} · {a.id.slice(0, 6)}
+                              {a.outbound === "none"
+                                ? " · 不可拟稿"
+                                : " · 可拟回复"}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          disabled={busy || !owner}
+                          className="primary"
+                          onClick={() => decide("assign")}
+                        >
+                          {current.owner ? "转交" : "分派"}
+                        </button>
+                      </div>
                     )}
-                    <div className="task-line">
-                      {current.owner && (
+                    {!options.length && (
+                      <p>
+                        {current.owner
+                          ? "此邮箱暂无其他可接手的 Agent。"
+                          : "在「Agent」中创建拥有该邮箱任务协作权限的密钥。"}
+                      </p>
+                    )}
+                    {!picking && (
+                      <div className="task-line">
+                        {current.owner && (
+                          <button
+                            className="outline"
+                            disabled={busy}
+                            onClick={() => decide("release")}
+                          >
+                            交回队列
+                          </button>
+                        )}
                         <button
                           className="outline"
                           disabled={busy}
-                          onClick={() => decide("release")}
+                          onClick={() => decide("complete")}
                         >
-                          交回队列
+                          标记完成
                         </button>
-                      )}
-                      <button
-                        className="outline"
-                        disabled={busy}
-                        onClick={() => decide("complete")}
-                      >
-                        标记完成
-                      </button>
-                    </div>
+                      </div>
+                    )}
                   </>
                 )}
               </>
             )}
             {error && <p role="alert">{error}</p>}
-            <section className="task-log">
-              <h3>处理记录</h3>
-              {detail?.events.map((event, i) => (
-                <div key={i}>
-                  <time>{stamp(event.at)}</time>{" "}
-                  {event.actor === "admin"
-                    ? "管理员"
-                    : event.actor === "system"
-                      ? "系统"
-                      : event.actor}{" "}
-                  · {actions[event.action]}{" "}
-                  {["assign", "automate", "handoff", "route"].includes(
-                    event.action,
-                  ) && event.owner}
-                  {event.note && <p>{event.note}</p>}
-                </div>
-              ))}
-            </section>
+            {!picking && (
+              <section className="task-log">
+                <h3>处理记录</h3>
+                {detail?.events.map((event, i) => (
+                  <div key={i}>
+                    <time>{stamp(event.at)}</time>{" "}
+                    {event.actor === "admin"
+                      ? "管理员"
+                      : event.actor === "system"
+                        ? "系统"
+                        : event.actor}{" "}
+                    · {actions[event.action]}{" "}
+                    {["assign", "automate", "handoff", "route"].includes(
+                      event.action,
+                    ) && event.owner}
+                    {event.note && <p>{event.note}</p>}
+                  </div>
+                ))}
+              </section>
+            )}
           </>
         )}
       </div>

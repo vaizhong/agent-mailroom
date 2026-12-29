@@ -24,7 +24,7 @@
   flex-wrap: wrap;
 }
 .task-tabs [aria-pressed="true"] {
-  background: #eaf1ff;
+  background: var(--tint);
   color: var(--accent);
   font-weight: 600;
 }
@@ -33,7 +33,7 @@
   border-top: 1px solid var(--line);
 }
 .task-row:hover {
-  background: #f9fbff;
+  background: var(--surface);
 }
 .task-category,
 .task-status {
@@ -79,12 +79,12 @@
   background: #fff3db;
 }
 .task-status.working {
-  color: #2359bd;
-  background: #edf3ff;
+  color: #15654c;
+  background: #e0f4eb;
 }
 .task-status.done {
-  color: #167052;
-  background: #e3f6f0;
+  color: #59636f;
+  background: #eeeef1;
 }
 .task-owner {
   font-size: 13px;
