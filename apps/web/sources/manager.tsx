@@ -1,6 +1,7 @@
 import "./style.css";
 import { useEffect, useState } from "react";
 import {
+  Activity,
   ArrowUpRight,
   Check,
   Copy,
@@ -13,6 +14,7 @@ import {
   providers,
   unified,
   type MailSource,
+  type Provider,
   type SourceOverview,
 } from "../../../packages/core/sources";
 import { type ConsoleApi, describe, stamp } from "../api";
@@ -20,6 +22,7 @@ import { matchingBoxes } from "../mailbox-picker";
 import { Inbound } from "../inbound";
 import { Modal, NewItem } from "../forms";
 import { ConnectMailbox } from "./connect";
+import { Diagnostics } from "./diagnostics";
 import {
   OwnerPicker,
   SourceControls,
@@ -28,7 +31,8 @@ import {
 } from "./controls";
 
 type Dialog =
-  | { kind: "connect"; source?: MailSource }
+  | { kind: "connect"; source?: MailSource; provider?: Provider }
+  | { kind: "diagnostics"; mailbox?: string; provider?: Provider }
   | { kind: "disconnect" | "settings" | "grant"; mailbox: string };
 type Props = {
   api: ConsoleApi;
@@ -61,12 +65,21 @@ export function MailboxManager({
     const c = new AbortController();
     let timer: number;
     api
-      .request<SourceOverview>("admin/sources", {}, c.signal)
+      .sources(c.signal)
       .then((data) => {
         if (c.signal.aborted) return;
         set(data);
         if (data.sources.some((s) => s.syncing))
           timer = window.setTimeout(reload, 2200);
+        else if (data.sources.some((s) => !s.paused || s.retryAfter)) {
+          const delay = Math.min(
+            30000,
+            ...data.sources
+              .filter((s) => s.retryAfter)
+              .map((s) => Math.max(s.retryAfter! - Date.now(), 1000)),
+          );
+          timer = window.setTimeout(reload, delay);
+        }
       })
       .catch((e) => {
         if (!c.signal.aborted) fail(describe(e));
@@ -105,7 +118,9 @@ export function MailboxManager({
       fail(
         (e as { status?: number }).status === 409
           ? "邮箱正在同步或授权信息已变化，请刷新后再试。"
-          : describe(e),
+          : (e as { status?: number }).status === 429
+            ? "服务商要求等待，请在限流结束后重试。"
+            : describe(e),
       );
     } finally {
       wait(false);
@@ -113,6 +128,10 @@ export function MailboxManager({
     }
   }
   const sources = new Map(overview?.sources.map((s) => [s.mailbox, s]));
+  const inspecting =
+    dialog?.kind === "diagnostics" && dialog.mailbox
+      ? sources.get(dialog.mailbox)
+      : undefined;
   return (
     <div className="source-manager">
       <div className="source-intro">
@@ -122,14 +141,22 @@ export function MailboxManager({
             接入 Gmail、Outlook、QQ 邮箱或网易 163，按邮箱分派给不同的 Agent。
           </p>
         </div>
-        <button
-          className="outline"
-          onClick={() => show({ kind: "connect" })}
-          disabled={!overview}
-        >
-          <Link2 />
-          接入已有邮箱
-        </button>
+        <div className="source-entry">
+          <button
+            onClick={() => show({ kind: "diagnostics" })}
+            disabled={!overview}
+          >
+            <Activity /> 接入自检
+          </button>
+          <button
+            className="primary"
+            onClick={() => show({ kind: "connect" })}
+            disabled={!overview}
+          >
+            <Link2 />
+            接入已有邮箱
+          </button>
+        </div>
       </div>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
@@ -223,6 +250,7 @@ export function MailboxManager({
                         enabled={overview.enabled}
                         busy={busy}
                         onAction={(action) => change(action, mailbox)}
+                        diagnose={() => show({ kind: "diagnostics", mailbox })}
                         reconnect={() => show({ kind: "connect", source })}
                         disconnect={() => show({ kind: "disconnect", mailbox })}
                       />
@@ -252,6 +280,19 @@ export function MailboxManager({
       {dialog?.kind === "settings" && (
         <Inbound api={api} mailbox={dialog.mailbox} close={close} />
       )}
+      {dialog?.kind === "diagnostics" && overview && (
+        <Diagnostics
+          api={api}
+          initial={dialog.provider}
+          source={inspecting}
+          assigned={!!inspecting && !!overview.owners[inspecting.mailbox]}
+          close={close}
+          refresh={reload}
+          connect={(provider) =>
+            show({ kind: "connect", provider, source: inspecting })
+          }
+        />
+      )}
       {dialog?.kind === "connect" && overview && (
         <ConnectMailbox
           api={api}
@@ -259,6 +300,14 @@ export function MailboxManager({
           agents={agents}
           overview={overview}
           reconnect={dialog.source}
+          initial={dialog.provider}
+          diagnose={(provider) =>
+            show({
+              kind: "diagnostics",
+              provider,
+              mailbox: dialog.source?.mailbox,
+            })
+          }
           close={close}
           done={(mailbox, defer) => {
             close();
@@ -266,9 +315,13 @@ export function MailboxManager({
             fail("");
             say(
               mailbox +
-                (defer
-                  ? " 已连接。选择默认负责人后，点击「开始同步」。"
-                  : " 已连接。"),
+                (dialog.source
+                  ? defer
+                    ? " 已更新授权，仍保持暂停。"
+                    : " 已更新授权，继续同步。"
+                  : defer
+                    ? " 已连接。选择默认负责人后，点击「开始同步」。"
+                    : " 已连接。"),
             );
             connected();
           }}

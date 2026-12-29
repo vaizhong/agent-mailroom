@@ -4,11 +4,13 @@ import { SyncFailure } from "./protocol";
 
 const utf8 = new TextEncoder();
 
+export function keyStatus(env: Env) {
+  if (!env.MAILROOM_SOURCE_KEY) return "missing";
+  return /^[0-9a-f]{64}$/i.test(env.MAILROOM_SOURCE_KEY) ? "ready" : "invalid";
+}
+
 export function configured(env: Env) {
-  return (
-    env.MAILROOM_DEMO !== "1" &&
-    /^[0-9a-f]{64}$/i.test(env.MAILROOM_SOURCE_KEY ?? "")
-  );
+  return env.MAILROOM_DEMO !== "1" && keyStatus(env) === "ready";
 }
 
 async function key(env: Env) {

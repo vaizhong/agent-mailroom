@@ -6,13 +6,39 @@ import { type ConsoleApi, describe } from "../api";
 import type { Agent, Mailbox } from "../../../packages/core/contracts";
 import {
   providers,
+  imapDomains,
+  providerOrder,
   type MailSource,
   type Provider,
   type SourceOverview,
 } from "../../../packages/core/sources";
 import { authorize, ConsentError } from "./authorize";
 
-const providerOrder: Provider[] = ["gmail", "outlook", "qq", "163"];
+export function ProviderPicker({
+  provider,
+  choose,
+  disabled,
+}: {
+  provider: Provider;
+  choose: (value: Provider) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="providers" role="group" aria-label="邮箱服务商">
+      {providerOrder.map((p) => (
+        <button
+          type="button"
+          key={p}
+          aria-pressed={p === provider}
+          disabled={disabled}
+          onClick={() => choose(p)}
+        >
+          {providers[p]}
+        </button>
+      ))}
+    </div>
+  );
+}
 const hints = {
   gmail: "name@gmail.com",
   outlook: "name@outlook.com",
@@ -34,7 +60,9 @@ export function ConnectMailbox({
   boxes,
   agents,
   overview,
+  initial,
   reconnect,
+  diagnose,
   close,
   done,
 }: {
@@ -42,11 +70,15 @@ export function ConnectMailbox({
   boxes: Mailbox[];
   agents: Agent[];
   overview: SourceOverview;
+  initial?: Provider;
   reconnect?: MailSource;
+  diagnose: (provider: Provider) => void;
   close: () => void;
   done: (address: string, deferred: boolean) => void;
 }) {
-  const [provider, choose] = useState<Provider>(reconnect?.provider ?? "gmail");
+  const [provider, choose] = useState<Provider>(
+    reconnect?.provider ?? initial ?? "gmail",
+  );
   const [value, setAddress] = useState(reconnect?.mailbox ?? "");
   const [error, fail] = useState("");
   const [busy, wait] = useState<"authorize" | "connect">();
@@ -58,11 +90,18 @@ export function ConnectMailbox({
     !reconnect && overview.sources.some((c) => c.mailbox === mailbox);
   const grants = agents.filter((a) => hasMailboxAccess(a, mailbox));
   const oauth = provider === "gmail" || provider === "outlook";
-  const configured = overview.enabled && (!oauth || !!overview.oauth[provider]);
+  const mismatch = oauth && overview.callback !== location.origin + "/oauth";
+  const configured =
+    overview.enabled && !mismatch && (!oauth || !!overview.oauth[provider]);
+  const domains = oauth ? undefined : imapDomains[provider];
+  const invalidDomain =
+    domains &&
+    mailbox.includes("@") &&
+    !domains.includes(mailbox.split("@")[1]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !configured || connected) return;
+    if (busy || !configured || connected || invalidDomain) return;
     const fields = new FormData(event.currentTarget);
     const abort = new AbortController();
     controller.current = abort;
@@ -80,16 +119,19 @@ export function ConnectMailbox({
       if (abort.signal.aborted) return;
       wait("connect");
       const defer = fields.has("defer");
-      await api.change("sources/connect", {
-        mailbox,
-        provider,
-        ...auth,
-        days: Number(fields.get("days")),
-        existing: exists,
-        reconnect: !!reconnect,
-        defer,
-      });
-      done(mailbox, defer);
+      const result = await api.change<{ deferred?: boolean }>(
+        "sources/connect",
+        {
+          mailbox,
+          provider,
+          ...auth,
+          days: Number(fields.get("days")),
+          existing: exists,
+          reconnect: !!reconnect,
+          defer,
+        },
+      );
+      done(mailbox, !!result.deferred);
     } catch (e) {
       if (abort.signal.aborted) return;
       const status = (e as { status?: number }).status;
@@ -112,23 +154,15 @@ export function ConnectMailbox({
     >
       <form className="stack connect-source" onSubmit={submit}>
         {!reconnect && (
-          <div className="providers" role="group" aria-label="邮箱服务商">
-            {providerOrder.map((p) => (
-              <button
-                type="button"
-                key={p}
-                aria-pressed={p === provider}
-                disabled={!!busy}
-                onClick={() => {
-                  choose(p);
-                  fail("");
-                  setAddress("");
-                }}
-              >
-                {providers[p]}
-              </button>
-            ))}
-          </div>
+          <ProviderPicker
+            provider={provider}
+            disabled={!!busy}
+            choose={(p) => {
+              choose(p);
+              fail("");
+              setAddress("");
+            }}
+          />
         )}
         <p>
           <LockKeyhole /> 只读取{providers[provider]}
@@ -142,6 +176,10 @@ export function ConnectMailbox({
           <p className="notice">
             请先在服务端配置 MAILROOM_SOURCE_KEY，再接入邮箱。
           </p>
+        ) : mismatch ? (
+          <p className="notice">
+            控制台地址与 OAuth 回调不匹配，请在接入自检中核对地址。
+          </p>
         ) : !configured ? (
           <p className="notice">
             请先设置 {provider === "gmail" ? "Google" : "Microsoft"} OAuth
@@ -149,6 +187,15 @@ export function ConnectMailbox({
             <code>{location.origin}/oauth</code>
           </p>
         ) : null}
+        {!configured && (
+          <button
+            className="outline"
+            type="button"
+            onClick={() => diagnose(provider)}
+          >
+            查看接入自检
+          </button>
+        )}
         <label>
           邮箱地址
           <input
@@ -156,6 +203,7 @@ export function ConnectMailbox({
             name="mailbox"
             autoComplete="off"
             value={value}
+            aria-invalid={invalidDomain || undefined}
             placeholder={hints[provider]}
             required
             readOnly={!!reconnect}
@@ -166,6 +214,11 @@ export function ConnectMailbox({
             }}
           />
         </label>
+        {invalidDomain && (
+          <small role="alert">
+            {providers[provider]} 支持 {domains.join("、")} 地址。
+          </small>
+        )}
         {!oauth && (
           <label key={provider}>
             客户端授权码
@@ -225,12 +278,17 @@ export function ConnectMailbox({
           )
         )}
         {reconnect && (
-          <small>保留原有邮件和同步进度，授权成功后继续同步。</small>
+          <small>
+            保留原有邮件和同步进度。
+            {reconnect.paused && reconnect.error !== "credentials"
+              ? "授权后仍保持暂停。"
+              : "授权成功后继续同步。"}
+          </small>
         )}
         {error && <p role="alert">{error}</p>}
         <button
           className="primary"
-          disabled={!configured || !!busy || connected}
+          disabled={!configured || !!busy || connected || invalidDomain}
         >
           {busy === "connect"
             ? "正在验证邮箱…"

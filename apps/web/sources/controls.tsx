@@ -1,4 +1,4 @@
-import { Pause, Play, RefreshCw } from "lucide-react";
+import { Activity, Pause, Play, RefreshCw } from "lucide-react";
 import type { Agent } from "../../../packages/core/contracts";
 import { sourceErrors, type MailSource } from "../../../packages/core/sources";
 import { taskAgents } from "../agent-access";
@@ -60,6 +60,7 @@ export function SourceControls({
   enabled,
   busy,
   onAction,
+  diagnose,
   reconnect,
   disconnect,
 }: {
@@ -67,16 +68,21 @@ export function SourceControls({
   enabled: boolean;
   busy: boolean;
   onAction: (action: SyncAction) => void;
+  diagnose: () => void;
   reconnect: () => void;
   disconnect: () => void;
 }) {
   const busyRow = busy || source.syncing;
+  const restricted = (source.retryAfter ?? 0) > Date.now();
   return (
     <div className="source-tools">
       {!source.paused && (
-        <button disabled={busyRow || !enabled} onClick={() => onAction("sync")}>
+        <button
+          disabled={busyRow || !enabled || restricted}
+          onClick={() => onAction("sync")}
+        >
           <RefreshCw />
-          {source.more ? "继续同步" : "同步"}
+          {source.error ? "重试" : source.more ? "继续同步" : "同步"}
         </button>
       )}
       {source.error !== "credentials" && (
@@ -97,20 +103,43 @@ export function SourceControls({
           )}
         </button>
       )}
-      <button disabled={busyRow} onClick={reconnect}>
-        重新授权
+      <button disabled={busyRow} onClick={diagnose}>
+        <Activity /> 自检
       </button>
+      {source.error === "credentials" && (
+        <button
+          disabled={busyRow || !enabled || restricted}
+          onClick={reconnect}
+        >
+          重新授权
+        </button>
+      )}
       <button disabled={busyRow} className="danger" onClick={disconnect}>
         断开
       </button>
     </div>
   );
 }
-function status(source: MailSource) {
+export function sourceStatus(source: MailSource) {
   if (source.syncing) return "正在同步…";
   if (source.paused && source.error !== "credentials")
-    return source.synced ? "已暂停" : "已连接，尚未开始同步";
-  if (source.error) return sourceErrors[source.error];
+    return (
+      (source.synced ? "已暂停" : "已连接，尚未开始同步") +
+      (source.retryAfter
+        ? " · 服务商要求等待至 " + stamp(source.retryAfter)
+        : "")
+    );
+  if (source.error) {
+    const detail = sourceErrors[source.error];
+    if (source.paused) return detail;
+    return (
+      detail +
+      (source.failures > 1 ? " · 连续失败 " + source.failures + " 次" : "") +
+      (source.due > Date.now()
+        ? " · " + stamp(source.due) + " 后重试"
+        : " · 等待自动重试")
+    );
+  }
   if (source.more) return "还有邮件待同步，可继续同步或等待下一轮";
   return source.synced ? "上次同步 " + stamp(source.synced) : "等待首次同步";
 }
@@ -118,7 +147,7 @@ function status(source: MailSource) {
 export function SourceStatus({ source }: { source: MailSource }) {
   return (
     <small className="sync-status" role="status" data-error={!!source.error}>
-      {status(source)} · 已导入 {source.imported} 封
+      {sourceStatus(source)} · 已导入 {source.imported} 封
       {source.skipped > 0 && " · 已跳过 " + source.skipped + " 封超限邮件"}
     </small>
   );

@@ -44,7 +44,7 @@ export function Modal({
   );
 }
 
-function CopyValue({ value, label }: { value: string; label: string }) {
+export function CopyValue({ value, label }: { value: string; label: string }) {
   const [state, set] = useState(label);
   return (
     <button

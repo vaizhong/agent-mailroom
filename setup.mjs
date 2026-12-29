@@ -15,6 +15,7 @@ const modes = [
   "deploy",
   "deploy:check",
   "connect",
+  "doctor",
 ];
 if (!modes.includes(mode)) throw new Error("Use one of " + modes.join(", "));
 // Do not reinstall a running local demo's native dependencies when connecting.

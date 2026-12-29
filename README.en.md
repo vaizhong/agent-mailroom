@@ -6,7 +6,7 @@
 
 A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
 
-## V2.4 preview · Unified inbox
+## V2.4 · Unified inbox
 
 Bring existing Gmail and Outlook inboxes into the console through OAuth. Connect QQ Mail and NetEase 163 with an IMAP authorization code. Search across accounts, check each conversation’s source address and assign a default agent per mailbox. Agents still need explicit grants for each address. The connectors read incoming mail only. Imported messages can trigger local tasks and handoffs but never automatic replies or Webhooks.
 
@@ -14,7 +14,9 @@ Bring existing Gmail and Outlook inboxes into the console through OAuth. Connect
 
 Run `node setup.mjs demo:unified`, open the [local demo](http://127.0.0.1:8804/) and sign in with `.mailroom/preview-v24/admin-token`. Search for `1056`, open the delivery request and choose **转交** below the message to transfer the task. This demo uses synthetic mail and rejects real accounts.
 
-For an existing V2.3 installation, back up D1 and apply `0008_sources.sql` using the original deployment method. To connect real mailboxes, set a separate random 32-byte `MAILROOM_SOURCE_KEY` as 64 hex characters. OAuth also requires the provider's client ID and secret and a Web redirect URI ending in `/oauth`. [Setup, synchronization and permissions](docs/sources.md)
+Use **邮箱管理 → 接入自检** or `npm run doctor` to check server configuration, the scheduler and owner grants. Use **自检 → 测试连接** to check an individual account without importing messages. Every minute, up to four due accounts share two sync slots. Each account processes at most five messages. Retries keep committed receipts and honor provider cooldowns. Existing task timers and webhook retries keep their five-minute cadence.
+
+For an existing V2.3 installation, back up D1 and apply `0008_sources.sql` and `0009_source_health.sql` using the original deployment method. V2.4 preview installations only need 0009. Update the Cron trigger to `* * * * *`. To connect real mailboxes, set a separate random 32-byte `MAILROOM_SOURCE_KEY` as 64 hex characters. OAuth also requires the provider's client ID and secret and a Web redirect URI ending in `/oauth`. [Setup, synchronization and permissions](docs/sources.md)
 
 ## V2.3 · Mailbox automation
 

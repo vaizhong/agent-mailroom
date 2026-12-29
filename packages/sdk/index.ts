@@ -22,7 +22,19 @@ import type {
   Read,
   Scope,
 } from "../core/contracts";
+import type {
+  SourceOverview,
+  SourceDiagnostics,
+  SourceCheck,
+} from "../core/sources";
 export type * from "../core/contracts";
+export type {
+  SourceOverview,
+  SourceDiagnostics,
+  SourceCheck,
+  MailSource,
+  Provider,
+} from "../core/sources";
 export { verifyWebhook, type ReceivedEvent } from "./webhook";
 
 export class ApiError extends Error {
@@ -74,7 +86,10 @@ export abstract class MailroomClient {
     for (const [name, value] of Object.entries(params)) {
       if (value !== undefined) url.searchParams.set(name, String(value));
     }
-    const timeout = AbortSignal.timeout(15000);
+    // Account verification can include a TLS handshake or multiple OAuth calls.
+    const verifying =
+      path === "admin/sources/check" || path === "admin/sources/connect";
+    const timeout = AbortSignal.timeout(verifying ? 40000 : 15000);
     const res = await fetch(url, {
       ...init,
       redirect: "error",
@@ -161,6 +176,22 @@ export abstract class MailroomClient {
   }
   mailboxes(signal?: AbortSignal) {
     return this.request<Mailbox[]>("mailboxes", {}, signal);
+  }
+  sources(signal?: AbortSignal) {
+    return this.request<SourceOverview>("admin/sources", {}, signal);
+  }
+  sourceDiagnostics(signal?: AbortSignal) {
+    return this.request<SourceDiagnostics>(
+      "admin/sources/diagnostics",
+      {},
+      signal,
+    );
+  }
+  checkSource(mailbox: string, signal?: AbortSignal) {
+    return this.send<SourceCheck>("admin/sources/check", {}, signal, {
+      method: "POST",
+      body: JSON.stringify({ mailbox }),
+    });
   }
   automation(mailbox: string, signal?: AbortSignal) {
     return this.request<AutomationSettings>(

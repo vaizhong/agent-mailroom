@@ -33,10 +33,19 @@
   font-size: 13px;
   line-height: 1.85;
 }
-.source-intro .outline {
-  flex: none;
-  padding-inline: 15px;
-  color: var(--accent);
+.source-entry,
+.check-actions,
+.callback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.source-entry {
+  font-size: 14px;
+}
+.source-entry button {
+  white-space: nowrap;
 }
 .unified-link {
   color: var(--accent);
@@ -107,7 +116,7 @@
 .sync-status[data-error="true"] {
   color: #a43923;
 }
-.connect-source .providers {
+:is(.source-check, .connect-source) .providers {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
@@ -155,7 +164,84 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+dialog:has(.source-check) {
+  width: min(522px, 94vw);
+}
+.source-check {
+  gap: 14px;
+  line-height: 1.65;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.source-check ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.source-check li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 0;
+}
+.source-check li + li {
+  border-top: 1px solid var(--line);
+}
+.source-check li p,
+.source-check .probe-note {
+  font-size: 13px;
+  margin: 2px 0 0;
+  color: #606a77;
+}
+.source-check li svg {
+  margin-top: 3px;
+  color: #89919b;
+}
+.source-check [data-pass="true"] svg,
+.probe-result[data-pass="true"] {
+  color: #097459;
+}
+.source-check [data-pass="false"] svg,
+.probe-result[data-pass="false"] {
+  color: #aa441f;
+}
+.check-address,
+.callback,
+.probe-result {
+  color: var(--ink);
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--surface);
+}
+.callback code {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-size: 12px;
+}
+.callback .outline {
+  padding: 5px 9px;
+  font-size: 13px;
+}
+.check-actions {
+  position: sticky;
+  bottom: -24px;
+  padding-top: 10px;
+  margin-top: -10px;
+  background: #fff;
+  justify-content: space-between;
+}
 @media (max-width: 760px) {
+  .check-actions {
+    bottom: -18px;
+  }
+  .source-entry {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .source-entry button,
+  .check-actions button {
+    padding-inline: 9px;
+  }
   .source-intro,
   .source-row {
     padding: 16px;
@@ -177,7 +263,7 @@
     font-size: 12px;
     padding-inline: 6px;
   }
-  .connect-source .providers {
+  :is(.source-check, .connect-source) .providers {
     grid-template-columns: repeat(2, 1fr);
   }
   .source-detail select {

@@ -2,20 +2,24 @@ import { addressOf, input, Problem, type Env } from "../auth";
 import { eligible } from "../task-writes";
 import {
   providers,
+  imapDomains,
   type Provider,
   type MailSource,
   type SourceOverview,
 } from "../../../packages/core/sources";
-import { clients, exchange, gmailProfile, outlookAddress } from "./oauth";
+import { clients, exchange, inspectInbox } from "./oauth";
 import { withImap } from "./imap";
 import { SyncFailure, type Cursor } from "./protocol";
 import { configured, seal } from "./vault";
-import { acquire, sync } from "./sync";
+import { acquire } from "./connection";
+import { consoleOrigin, diagnostics, probe } from "./diagnostics";
+import { sync } from "./sync";
 
-async function overview(env: Env): Promise<SourceOverview> {
+async function overview(env: Env, request: Request): Promise<SourceOverview> {
   const [sources, owners] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT s.mailbox,s.provider,s.connected,s.synced,s.paused,s.lease_until>? syncing,s.error,
+      `SELECT s.mailbox,s.provider,s.connected,s.synced,s.paused,s.lease_until>?1 syncing,s.error,s.attempted,s.failures,s.due,
+      CASE WHEN s.blocked_until>?1 THEN s.blocked_until END retryAfter,
       json_extract(s.cursor,'$.more') more,
       (SELECT count(DISTINCT message) FROM source_receipts r WHERE r.mailbox=s.mailbox AND r.provider=s.provider) imported,
       (SELECT count(*) FROM source_receipts r WHERE r.mailbox=s.mailbox AND r.provider=s.provider AND skipped IS NOT NULL) skipped
@@ -23,7 +27,9 @@ async function overview(env: Env): Promise<SourceOverview> {
     ).bind(Date.now()),
     env.DB.prepare("SELECT mailbox,agent FROM mailbox_owners"),
   ]);
+  const origin = consoleOrigin(env, request);
   return {
+    callback: origin && origin + "/oauth",
     enabled: configured(env),
     demo: env.MAILROOM_DEMO === "1",
     oauth: clients(env),
@@ -68,7 +74,7 @@ async function verify(
   mailbox: string,
   provider: Provider,
   data: Record<string, unknown>,
-  origin: string,
+  origin: string | null,
 ) {
   const { days, code, verifier } = data;
   if (days !== 0 && days !== 7 && days !== 30)
@@ -78,8 +84,7 @@ async function verify(
   const cursor: Cursor = { since: Date.now() - days * 86400000 };
   if (provider === "qq" || provider === "163") {
     const domain = mailbox.split("@")[1];
-    const domains =
-      provider === "qq" ? ["qq.com", "foxmail.com", "vip.qq.com"] : ["163.com"];
+    const domains = imapDomains[provider];
     if (!domains.includes(domain) || !/^[!-~]{6,128}$/.test(code))
       throw new Problem(400, "Invalid mailbox or authorization code");
     await withImap(provider, mailbox, code, async ({ validity, next }) => {
@@ -92,14 +97,11 @@ async function verify(
     !/^[a-zA-Z0-9._~-]{43,128}$/.test(verifier)
   )
     throw new Problem(400, "Invalid PKCE verifier");
+  if (!origin) throw new SyncFailure("config");
   const token = await exchange(env, provider, { origin, code, verifier });
-  let address: string;
-  if (provider === "gmail") {
-    const profile = await gmailProfile(token.access);
-    address = profile.emailAddress;
-    cursor.gmail = { history: profile.historyId, initial: days !== 0 };
-  } else address = await outlookAddress(token.access);
-  if (address?.toLowerCase() !== mailbox)
+  const { address, history } = await inspectInbox(provider, token.access);
+  if (history) cursor.gmail = { history, initial: days !== 0 };
+  if (address.toLowerCase() !== mailbox)
     throw new Problem(422, "Sign in with the requested primary mailbox");
   return { cursor, credential: token.refresh };
 }
@@ -108,7 +110,7 @@ async function connectSource(
   env: Env,
   mailbox: string,
   data: Record<string, unknown>,
-  origin: string,
+  origin: string | null,
 ) {
   if (
     typeof data.provider !== "string" ||
@@ -116,15 +118,23 @@ async function connectSource(
   )
     throw new Problem(400, "Unknown provider");
   const provider = data.provider as Provider;
-  const defer = data.defer === true;
   const db = env.DB;
   const existing = await db
     .prepare(
-      `SELECT s.provider,s.lease_until FROM mailboxes b
+      `SELECT s.provider,s.lease_until,s.paused,s.error,s.blocked_until FROM mailboxes b
     LEFT JOIN mail_sources s ON b.address=s.mailbox WHERE b.address=?`,
     )
     .bind(mailbox)
-    .first<{ provider: Provider | null; lease_until: number | null }>();
+    .first<{
+      provider: Provider | null;
+      lease_until: number | null;
+      paused: number | null;
+      error: string | null;
+      blocked_until: number | null;
+    }>();
+  const defer =
+    data.defer === true ||
+    (!!existing?.paused && existing.error !== "credentials");
   if (
     (existing && data.existing !== true) ||
     (existing?.provider &&
@@ -133,6 +143,8 @@ async function connectSource(
         (existing.lease_until ?? 0) > Date.now()))
   )
     throw new Problem(409, "Check existing mailbox before connecting");
+  if ((existing?.blocked_until ?? 0) > Date.now())
+    throw new Problem(429, "Wait for the provider retry window");
   const verified = await verify(env, mailbox, provider, data, origin).catch(
     (error) => {
       if (error instanceof Problem) throw error;
@@ -160,10 +172,10 @@ async function connectSource(
     writes.push(
       db
         .prepare(
-          `UPDATE mail_sources SET secret=?,paused=0,error=NULL,due=?,lease=NULL,lease_until=0
-      WHERE mailbox=? AND provider=? AND lease_until<=?`,
+          `UPDATE mail_sources SET secret=?,paused=?,error=NULL,failures=0,blocked_until=NULL,due=?,lease=NULL,lease_until=0
+      WHERE mailbox=? AND provider=? AND lease_until<=? AND coalesce(blocked_until,0)<=?`,
         )
-        .bind(secret, now, mailbox, provider, now),
+        .bind(secret, Number(defer), now, mailbox, provider, now, now),
     );
   } else
     writes.push(
@@ -189,7 +201,7 @@ async function connectSource(
     existing?.provider ? "reconnect" : "connect",
     provider,
   );
-  return !existing?.provider && defer;
+  return defer;
 }
 
 export async function manageSources(
@@ -199,7 +211,9 @@ export async function manageSources(
   ctx: ExecutionContext,
 ) {
   if (request.method === "GET" && path === "/admin/sources")
-    return overview(env);
+    return overview(env, request);
+  if (request.method === "GET" && path === "/admin/sources/diagnostics")
+    return diagnostics(env, request);
   if (request.method !== "POST") throw new Problem(405, "Use POST");
   const data = await input(request);
   const mailbox = addressOf(data.mailbox);
@@ -240,33 +254,39 @@ export async function manageSources(
   }
   if (!configured(env))
     throw new Problem(503, "Mailbox connectors are not configured");
+  if (command === "check") {
+    const source = await acquire(db, mailbox, "check");
+    return probe(env, source!);
+  }
   if (command === "connect") {
     const deferred = await connectSource(
       env,
       mailbox,
       data,
-      env.CONSOLE_ORIGIN ?? new URL(request.url).origin,
+      consoleOrigin(env, request),
     );
-    if (deferred) return { ok: true };
+    if (deferred) return { ok: true, deferred };
   } else if (command === "resume") {
     await change(
       db,
       [
         db
           .prepare(
-            `UPDATE mail_sources SET paused=0,due=0 WHERE mailbox=? AND paused=1
-      AND coalesce(error,'')!='credentials'`,
+            `UPDATE mail_sources SET paused=0,due=MAX(?1,coalesce(blocked_until,0)) WHERE mailbox=?2 AND paused=1
+      AND lease_until<=?1 AND coalesce(error,'')!='credentials'`,
           )
-          .bind(mailbox),
+          .bind(Date.now(), mailbox),
       ],
       mailbox,
       "resume",
     );
   } else if (command !== "sync")
     throw new Problem(404, "Unknown source operation");
-  const source = await acquire(db, mailbox);
-  if (!source && command === "sync")
-    throw new Problem(409, "Source unavailable or busy");
+  const source = await acquire(
+    db,
+    mailbox,
+    command === "sync" ? "sync" : "scheduled",
+  );
   if (source) ctx.waitUntil(sync(env, source));
   return { ok: true };
 }

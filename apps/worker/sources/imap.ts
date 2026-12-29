@@ -60,13 +60,14 @@ export async function withImap<T>(
   }
 }
 
-export async function imapPage(
-  { wire, validity, next }: Inbox,
-  cursor: Cursor,
-): Promise<Page> {
-  const lower = cursor.imap?.validity === validity ? cursor.imap.next : 1;
-  const checkpoint = { since: cursor.since, imap: { validity, next } };
-  if (lower >= next) return { items: [], next: checkpoint, more: false };
+// Keep a bounded UID window. The high-water mark belongs to that SEARCH,
+// even if the next connection sees newer arrivals in the same folder.
+async function search({ wire, validity, next }: Inbox, cursor: Cursor) {
+  const previous = cursor.imap?.validity === validity ? cursor.imap : undefined;
+  if (previous?.pending)
+    return { uids: previous.pending, until: previous.next };
+  const lower = previous?.next ?? 1;
+  if (lower >= next) return { uids: [], until: next };
 
   // SINCE compares calendar days in the server timezone. Filter the exact
   // instant against INTERNALDATE after fetching the small metadata page.
@@ -76,10 +77,10 @@ export async function imapPage(
     months[date.getUTCMonth()],
     date.getUTCFullYear(),
   ].join("-");
-  const search = await wire.command(
+  const result = await wire.command(
     "UID SEARCH UID " + lower + ":" + (next - 1) + " SINCE " + since,
   );
-  const matches = search.lines.find((l) => /^\* SEARCH\b/i.test(l));
+  const matches = result.lines.find((l) => /^\* SEARCH\b/i.test(l));
   if (!matches) throw new SyncFailure("protocol");
   const uids = matches
     .split(/\s+/)
@@ -87,7 +88,21 @@ export async function imapPage(
     .map(Number)
     .filter((uid) => Number.isSafeInteger(uid) && uid >= lower && uid < next)
     .sort((a, b) => a - b);
-  const more = uids.length > batchSize;
+  const limit = 100;
+  return uids.length > limit
+    ? { uids: uids.slice(0, limit), until: uids[limit - 1] + 1 }
+    : { uids, until: next };
+}
+
+export async function imapPage(inbox: Inbox, cursor: Cursor): Promise<Page> {
+  const { wire, validity, next } = inbox;
+  const { uids, until } = await search(inbox, cursor);
+  const pending = uids.slice(batchSize);
+  const checkpoint: Cursor = {
+    since: cursor.since,
+    imap: { validity, next: until, ...(pending.length ? { pending } : {}) },
+  };
+  const more = pending.length > 0 || until < next;
   const ids = uids.slice(0, batchSize);
   if (!ids.length) return { items: [], next: checkpoint, more: false };
   const metadata = await wire.command(
@@ -119,6 +134,5 @@ export async function imapPage(
       },
     });
   }
-  if (more) checkpoint.imap.next = ids.at(-1)! + 1;
   return { items, next: checkpoint, more };
 }

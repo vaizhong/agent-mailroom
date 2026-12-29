@@ -60,12 +60,16 @@ const { mf, origin, db, token } = await localRuntime({
 });
 setInterval(async () => {
   try {
-    const response = await fetch(origin + "/cdn-cgi/handler/scheduled");
+    const response = await fetch(
+      origin +
+        "/cdn-cgi/handler/scheduled?cron=" +
+        encodeURIComponent("* * * * *"),
+    );
     if (!response.ok) console.error("Scheduled work failed", response.status);
   } catch {
     console.error("Local scheduler unavailable");
   }
-}, 300000).unref();
+}, 60000).unref();
 if (demo) {
   const seed = [
     [

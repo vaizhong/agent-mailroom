@@ -1,6 +1,6 @@
 import type { OAuthProvider } from "../../../packages/core/sources";
 import type { Env } from "../auth";
-import { SyncFailure } from "./protocol";
+import { batchSize, SyncFailure } from "./protocol";
 
 export const gmailBase = "https://gmail.googleapis.com/gmail/v1/users/me";
 export const graphBase = "https://graph.microsoft.com/v1.0/me";
@@ -11,14 +11,25 @@ export function clients(env: Env) {
   };
 }
 
+function backoff(response: Response) {
+  const header = response.headers.get("Retry-After")?.trim();
+  if (!header) return;
+  const ms = /^\d+$/.test(header)
+    ? Number(header) * 1000
+    : Date.parse(header) - Date.now();
+  if (
+    Number.isSafeInteger(ms) &&
+    ms >= 0 &&
+    ms <= Number.MAX_SAFE_INTEGER - Date.now()
+  )
+    return ms;
+}
+
 function check(response: Response) {
-  if (response.status === 429) {
-    const seconds = Number(response.headers.get("Retry-After"));
-    throw new SyncFailure(
-      "throttled",
-      Number.isSafeInteger(seconds) && seconds > 0 ? seconds * 1000 : undefined,
-    );
-  }
+  if (response.status === 429)
+    throw new SyncFailure("throttled", backoff(response));
+  if (response.status === 503)
+    throw new SyncFailure("unavailable", backoff(response));
   if (response.status === 401 || response.status === 403)
     throw new SyncFailure("credentials");
   if (!response.ok) throw new SyncFailure("unavailable");
@@ -60,7 +71,20 @@ export async function exchange(
     body: params,
     signal: AbortSignal.timeout(9000),
   });
-  if (res.status === 400) throw new SyncFailure("credentials");
+  if (res.status === 400 || res.status === 401) {
+    const body = await res.json<{ error?: string }>().catch(() => null);
+    if (
+      body?.error === "invalid_client" ||
+      body?.error === "unauthorized_client"
+    )
+      throw new SyncFailure("config");
+    if (
+      body?.error === "temporarily_unavailable" ||
+      body?.error === "server_error"
+    )
+      throw new SyncFailure("unavailable", backoff(res));
+    throw new SyncFailure("credentials");
+  }
   const token = await check(res).json<{
     access_token: string;
     refresh_token?: string;
@@ -84,7 +108,10 @@ export async function readApi(
     throw new SyncFailure("protocol");
   const headers = new Headers({ Authorization: "Bearer " + token });
   if (parsed.hostname === "graph.microsoft.com")
-    headers.set("Prefer", 'IdType="ImmutableId", odata.maxpagesize=5');
+    headers.set(
+      "Prefer",
+      'IdType="ImmutableId", odata.maxpagesize=' + batchSize,
+    );
   const res = await fetch(parsed, {
     headers,
     redirect: "manual",
@@ -99,6 +126,8 @@ export async function readApi(
     const { error } = await res.json<{
       error?: { errors?: { reason: string }[] };
     }>();
+    if (error?.errors?.some((e) => e.reason === "accessNotConfigured"))
+      throw new SyncFailure("config");
     if (
       error?.errors?.some((e) =>
         [
@@ -108,7 +137,7 @@ export async function readApi(
         ].includes(e.reason),
       )
     )
-      throw new SyncFailure("throttled");
+      throw new SyncFailure("throttled", backoff(res));
   }
   return allowed.includes(res.status) ? res : check(res);
 }
@@ -124,7 +153,7 @@ export async function gmailProfile(access: string) {
   return profile;
 }
 
-export async function outlookAddress(access: string) {
+async function outlookAddress(access: string) {
   const response = await readApi(
     graphBase + "?$select=mail,userPrincipalName",
     access,
@@ -133,5 +162,33 @@ export async function outlookAddress(access: string) {
     mail: string | null;
     userPrincipalName: string;
   }>();
-  return profile.mail || profile.userPrincipalName;
+  const address = profile.mail || profile.userPrincipalName;
+  if (!address) throw new SyncFailure("protocol");
+  return address;
+}
+
+// Opening a profile alone does not establish permission to read the Inbox.
+export async function inspectInbox(provider: OAuthProvider, access: string) {
+  if (provider === "gmail") {
+    const profile = await gmailProfile(access);
+    const response = await readApi(
+      gmailBase +
+        "/messages?labelIds=INBOX&maxResults=1&q=in%3Ainbox&fields=resultSizeEstimate",
+      access,
+    );
+    const { resultSizeEstimate } = await response.json<{
+      resultSizeEstimate: number;
+    }>();
+    if (!Number.isSafeInteger(resultSizeEstimate) || resultSizeEstimate < 0)
+      throw new SyncFailure("protocol");
+    return { address: profile.emailAddress, history: profile.historyId };
+  }
+  const address = await outlookAddress(access);
+  const response = await readApi(
+    graphBase + "/mailFolders/inbox?$select=id",
+    access,
+  );
+  const folder = await response.json<{ id: string }>();
+  if (!folder.id) throw new SyncFailure("protocol");
+  return { address };
 }

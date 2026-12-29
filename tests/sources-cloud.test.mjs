@@ -52,6 +52,8 @@ test("Gmail imports a bounded snapshot, increments, never sends, and honors gran
         return Response.json({ emailAddress: box, historyId: String(history) });
       if (pathname.endsWith("/messages")) {
         assert.equal(q.get("labelIds"), "INBOX");
+        if (q.get("maxResults") === "1")
+          return Response.json({ resultSizeEstimate: 1 });
         assert.match(q.get("q"), /^after:\d+$/);
         if (q.has("pageToken"))
           return Response.json({ messages: [{ id: "one" }] });
@@ -187,6 +189,9 @@ test("Gmail imports a bounded snapshot, increments, never sends, and honors gran
   assert.equal(quota.error, "throttled");
   assert.equal(quota.paused, false);
   limited = false;
+  await run("sync", box, {}, 429);
+  await run("check", box, {}, 429);
+  await db.prepare("UPDATE mail_sources SET blocked_until=0").run();
   await run("sync", box);
   assert.equal((await settle(box)).imported, 2);
   assert.equal(reads, 2);
@@ -252,6 +257,8 @@ test("Outlook imports MIME, follows opaque Graph pages, rotates the token, and r
       assert.match(req.headers.get("prefer"), /ImmutableId/);
       if (req.url.startsWith(base + "?"))
         return Response.json({ mail: mailbox });
+      if (req.url === base + "/mailFolders/inbox?$select=id")
+        return Response.json({ id: "inbox" });
       if (req.url === next) {
         followed++;
         return Response.json({
@@ -302,6 +309,11 @@ test("Outlook imports MIME, follows opaque Graph pages, rotates the token, and r
   assert.ok(due > Date.now() + 29 * 60000);
   assert.equal(throttled.imported, 1);
   failed = false;
+  await run("sync", mailbox, {}, 429);
+  await run("pause", mailbox);
+  await run("resume", mailbox);
+  assert.equal((await settle(mailbox)).retryAfter, due);
+  await db.prepare("UPDATE mail_sources SET blocked_until=0").run();
   await run("sync", mailbox);
   assert.equal((await settle(mailbox)).imported, 2);
   assert.equal(followed, 2);
@@ -336,6 +348,8 @@ test("an interrupted import retries only uncommitted items and enqueues each mes
         });
       if (pathname.endsWith("/profile"))
         return Response.json({ emailAddress: mailbox, historyId: "10" });
+      if (pathname.endsWith("/messages"))
+        return Response.json({ resultSizeEstimate: 1 });
       if (pathname.endsWith("/history")) {
         assert.equal(searchParams.get("startHistoryId"), "10");
         return Response.json({
@@ -377,7 +391,8 @@ test("an interrupted import retries only uncommitted items and enqueues each mes
   const retry = await settle(mailbox);
   assert.equal(retry.error, null);
   assert.equal(retry.imported, 5);
-  assert.equal((await cursor()).offset, 5);
+  assert.deepEqual((await cursor()).pending.items, [{ id: "F" }, { id: "G" }]);
+  ids.shift(); // The original provider page is no longer stable.
   await run("sync", mailbox);
   const complete = await settle(mailbox);
   assert.equal(complete.error, null);

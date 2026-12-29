@@ -5,8 +5,12 @@ export interface Cursor {
   since: number;
   gmail?: { history: string; initial: boolean; page?: string };
   outlook?: string;
-  imap?: { validity: number; next: number };
-  offset?: number;
+  imap?: { validity: number; next: number; pending?: number[] };
+  pending?: {
+    items: { id: string; received?: number }[];
+    next: Cursor;
+    more: boolean;
+  };
 }
 
 export interface Connection {
@@ -15,6 +19,8 @@ export interface Connection {
   secret: string;
   cursor: string;
   lease: string;
+  paused: number;
+  failures: number;
 }
 
 export type RemoteMail = {
@@ -36,21 +42,4 @@ export class SyncFailure extends Error {
   ) {
     super(reason);
   }
-}
-
-// One history record can include many messages. Advance its continuation only
-// after every item in that page is either imported or accounted for.
-export function pageOf(
-  cursor: Cursor,
-  items: RemoteMail[],
-  next: Cursor,
-  more: boolean,
-): Page {
-  const offset = cursor.offset ?? 0;
-  const end = offset + batchSize;
-  return {
-    items: items.slice(offset, end),
-    next: end < items.length ? { ...cursor, offset: end } : next,
-    more: more || end < items.length,
-  };
 }

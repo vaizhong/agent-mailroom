@@ -97,6 +97,8 @@ test("QQ and NetEase synchronize read-only over TLS with exact byte lengths, lim
   assert.ok(paused.paused);
   assert.equal(paused.imported, 0);
   assert.equal(paused.synced, null);
+  assert.equal((await run("check", later)).ok, true);
+  assert.deepEqual(await settle(later), paused);
   await run("sync", later, {}, 409);
   const owner = await grant(later);
   await run("owner", later, { agent: owner.id });
@@ -129,6 +131,28 @@ test("a truncated IMAP literal leaves the cursor intact, including during a conc
     .prepare("UPDATE mail_sources SET lease='test-only',lease_until=?")
     .bind(Date.now() + 30000)
     .run();
-  for (const action of ["disconnect", "pause", "sync"])
+  for (const action of ["disconnect", "pause", "sync", "check"])
     await run(action, mailbox, {}, 409);
+});
+
+test("a cached IMAP window does not skip arrivals while the backlog drains", async (t) => {
+  const { run, settle, db } = await fixture(t, { scriptPath });
+  const box = "growing@qq.com";
+  await run("connect", box, auth("qq"));
+  assert.equal((await settle(box)).imported, 4);
+  const state = async () =>
+    JSON.parse(
+      await db.prepare("SELECT cursor FROM mail_sources").first("cursor"),
+    ).imap;
+  assert.deepEqual(await state(), { validity: 70, next: 8, pending: [6, 7] });
+  await run("sync", box);
+  const backlog = await settle(box);
+  assert.equal(backlog.imported, 6);
+  assert.equal(backlog.more, true);
+  assert.deepEqual(await state(), { validity: 70, next: 8 });
+  await run("sync", box);
+  const done = await settle(box);
+  assert.equal(done.imported, 7);
+  assert.equal(done.more, false);
+  assert.deepEqual(await state(), { validity: 70, next: 9 });
 });

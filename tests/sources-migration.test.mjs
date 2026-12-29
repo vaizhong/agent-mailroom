@@ -38,5 +38,15 @@ test("upgrading a V2.3 mailbox keeps permissions, thread state, tasks and active
   assert.deepEqual(snapshot(), before);
   for (const table of ["mail_sources", "mailbox_owners", "source_receipts"])
     assert.deepEqual(list(table), []);
+  db.exec(`INSERT INTO mail_sources(mailbox,provider,secret,cursor,connected,due,synced,error)
+    VALUES('sales@example.test','gmail','sealed','{"since":3,"offset":5}',1,100,10,'throttled')`);
+  apply("0009_source_health.sql");
+  assert.deepEqual(snapshot(), before);
+  const [source] = list("mail_sources");
+  assert.equal(source.cursor, '{"since":3,"offset":5}');
+  assert.equal(source.secret, "sealed");
+  assert.equal(source.blocked_until, 100);
+  assert.equal(source.failures, 1);
+  assert.equal(source.attempted, null);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 });

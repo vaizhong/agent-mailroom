@@ -1,4 +1,4 @@
-# V2.4 多邮箱聚合预览
+# V2.4 多邮箱聚合
 
 一个管理员可以把 Gmail、Outlook、QQ 邮箱、网易 163 和原有的域名邮箱放在同一个收件箱里。每个地址独立设置负责人。不同地址收到同一封邮件时，两个会话各自保留已读、标签、归档和任务状态。
 
@@ -16,7 +16,7 @@
 
 ## 启用真实接入
 
-使用独立的非演示实例。已有 V2.3 实例请先备份 D1，按[原部署方式](deployment.md)应用 `0008_sources.sql`，保留原数据库、管理员令牌和定时触发器。连接已有邮箱无需修改 MX、转发规则或开启 Cloudflare Email Routing。
+使用独立的非演示实例。已有 V2.3 实例请先备份 D1，按[原部署方式](deployment.md)依次应用 `0008_sources.sql`、`0009_source_health.sql`，保留原数据库与管理员令牌，把收件检查的 Cron 更新为 `* * * * *`。连接已有邮箱无需修改 MX、转发规则或开启 Cloudflare Email Routing。
 
 1. 生成一份独立的 32 字节随机密钥。仅在自己的终端执行下列命令，把结果保存在密码管理器中。
 2. 本地开发时将需要的配置写入项目根目录的 `.dev.vars`，变量名见 [示例文件](../.dev.vars.example)。运行 `node setup.mjs dev`，从 [127.0.0.1](http://127.0.0.1:8797/) 打开控制台。登录令牌使用 `.mailroom/local/admin-token`。不要用 `localhost` 替换回调地址中的 IP。
@@ -54,6 +54,26 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 运行实例须能连接对应的 [TLS 套接字](https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/)。连接器通过 `EXAMINE INBOX` 和 `BODY.PEEK[]` 只读获取邮件，不向原邮箱写已读状态。[IMAP 协议](https://www.rfc-editor.org/rfc/rfc9051.html)
 
+## 接入自检
+
+1. 在 **邮箱管理 → 接入自检** 选择服务商。面板列出密钥格式、未配置的变量名、OAuth 回调地址和最近一次定时触发时间。按提示补充服务器配置，重启本机实例或更新 Worker 后点 **重新检查**。OAuth 回调请逐字比对协议、域名、端口和路径。配置检查不会请求服务商。
+2. 填写主邮箱地址并授权。Gmail 和 Outlook 会核对主地址及只读收件请求，QQ 和 163 会用 IMAP 只读打开收件箱。授权失败时不会新建邮箱。想先验证权限再导入，请勾选 **先配置负责人，暂不同步**。
+3. 在已连接的邮箱行选择 **自检 → 测试连接**。该操作允许在暂停时执行，不下载正文、不推进进度、不生成任务。服务商要求刷新令牌时会加密保存新令牌。测试成功表示此时能访问收件箱。验证投递和分派还需向测试地址发一封唯一主题的邮件，分别核对收件箱和获授权 Agent 的任务列表。
+4. 面板会提示失效的默认负责人。检查 Agent 是否过期、已撤销或缺少该邮箱的正文读取和任务协作权限。已有负责人表示已分派，Agent 是否已读取任务要在对应客户端确认。
+
+[查看手机端连接自检示例](screenshots/source-check.png)
+
+### 命令行检查
+
+本机运行 `npm run dev` 后在另一终端执行以下命令。检查本机时使用 `.mailroom/local/admin-token`，远程检查必须同时设置 `MAILROOM_URL` 和 `MAILROOM_ADMIN_TOKEN`。请通过受信任的环境注入管理令牌，不要把它交给 Agent。
+
+```sh
+npm run doctor
+npm run doctor -- gmail
+```
+
+可指定 `gmail`、`outlook`、`qq` 或 `163`。未指定时检查至少一种服务商的服务端条件是否就绪，列出其他配置缺口。命令只请求管理员状态接口，不打印凭据或邮箱地址。返回非零退出码表示实例不可用、所选服务商未就绪、负责人失效、调度停滞或连接报错。未连接任何邮箱时，`server-ready` 仅表示可以尝试接入。
+
 ## 分给不同的 Agent
 
 - 在 **Agent → 新建 Agent** 中勾选其负责的地址，授予正文读取和任务协作权限。一个地址可以授权多个 Agent，也可以让同一个 Agent 负责多个邮箱。密钥只交给对应的客户端。
@@ -63,12 +83,13 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ## 同步范围与故障处理
 
-- 首次连接选择只接收后续来信、最近 7 天或最近 30 天，时间从授权时算起。默认连接或恢复后立即发起一批同步。后台每 5 分钟检查一次，每轮最多处理两个到期邮箱，每个邮箱每批最多 5 条。积压时可点 **继续同步**。这是分批轮询，邮箱较多时每个地址的间隔会变长。
+- 首次连接选择只接收后续来信、最近 7 天或最近 30 天，时间从授权时算起。默认连接或恢复后立即发起一批同步。后台每分钟检查到期邮箱，按等待时间选出最多 4 个，同时处理最多 2 个，每个邮箱每轮最多 5 条。积压时可点 **继续同步**。调度等待、网络延迟、服务商限流和 [Worker 资源上限](https://developers.cloudflare.com/workers/platform/limits/) 都会影响实际到达时间。
 - 只导入收件箱。来源已读、删除、移动、标签不做双向同步。导入后按原收信时间展示，初始为本地未读。历史导入也可触发本地规则和任务，计时从导入时开始。同步不会发自动回执、投递 Webhook 或通过原账号发信。原有审批和发信白名单保持独立。
 - 单封原始邮件上限 8 MiB，纯文本和 Markdown 合计上限 1,500,000 字节。超限会计入跳过数。附件按各地址的[保留设置与授权](inbound.md)处理。
 - Gmail 使用[历史记录](https://developers.google.com/workspace/gmail/api/guides/sync)，Outlook 使用 [Graph 增量链接](https://learn.microsoft.com/en-us/graph/api/message-delta?view=graph-rest-1.0)，IMAP 使用 UID 与 UIDVALIDITY。每封邮件的导入记录与任务一起提交。整批成功才推进进度，重试时跳过已有记录。同一邮箱中原始内容完全一致的邮件只保存一次。
-- 暂时不可用时将在后续轮次重试。遇到限流时，若响应给出 `Retry-After` 秒数就按该时间延后，否则延后 15 分钟。[Gmail 错误处理](https://developers.google.com/workspace/gmail/api/guides/handle-errors) · [Graph 限流说明](https://learn.microsoft.com/en-us/graph/throttling)
-- 授权失效后会暂停。**重新授权** 保留同步进度。**断开** 删除本地连接凭据并停止拉取，保留邮件、任务、去重记录和 Agent 授权。需要停止 Agent 访问时请另行撤销密钥，并到原服务商撤销相应授权。
+- Gmail 历史失效和 Outlook 增量链接过期会从已保存的窗口重新读取。云端单页超过批量上限时，保留余下的邮件标识与下一页位置。IMAP 每次缓存最多 100 个匹配 UID，新到邮件按上一轮检索的上界继续查找。UIDVALIDITY 改变后重新检索。
+- 临时故障按 1、2、4、8、16、30 分钟逐次延后，最多等待 30 分钟后重新排队，成功后清零。手动 **重试** 可提前检查已恢复的服务。遇到 429、Gmail 配额限制或 503 返回的 `Retry-After` 时，支持秒数和 HTTP 日期，等待期间手动同步与连接测试都会受限。限流未指定等待时间时至少等 15 分钟。[Gmail 错误处理](https://developers.google.com/workspace/gmail/api/guides/handle-errors) · [Graph 限流说明](https://learn.microsoft.com/en-us/graph/throttling)
+- 授权失效后会暂停。在 **自检 → 重新授权** 更新凭据会保留同步进度。原先手动暂停的连接会继续暂停。如果执行环境在处理中断，2 分钟的邮箱锁到期后即可继续。**断开** 删除本地连接凭据并停止拉取，保留邮件、任务、去重记录和 Agent 授权。需要停止 Agent 访问时请另行撤销密钥，并到原服务商撤销相应授权。
 
 ## 管理 API
 
@@ -77,10 +98,14 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 | 方法与路径 | 输入或结果 |
 | --- | --- |
 | `GET /v1/admin/sources` | 启用状态、公开客户端 ID、同步状态与计数、默认负责人映射。不返回授权码、刷新令牌或进度游标 |
+| `GET /v1/admin/sources/diagnostics` | 接入密钥状态、各服务商缺失变量、回调、最近调度时间及待同步数、失效负责人所在邮箱 |
+| `POST /v1/admin/sources/check` | 传 `mailbox`。返回 `{ok:true,checkedAt}` 或 `{ok:false,error}`。同步占用时返回 409，服务商冷却中返回 429 |
 | `POST /v1/admin/sources/connect` | `mailbox`、`provider`、`days`、`code`。服务商取 `gmail`、`outlook`、`qq`、`163`。OAuth 另传 `verifier`。新连接可用 `defer: true` 暂缓导入。合并已有邮箱传 `existing: true`，重新授权还需 `reconnect: true` |
 | `POST /v1/admin/sources/owner` | `mailbox` 和 `agent`。传 Agent ID 或用 `null` 清除默认负责人 |
 | `POST /v1/admin/sources/{sync,pause,resume,disconnect}` | `mailbox`。同步操作返回成功表示已受理，完成情况在连接列表查看 |
 | `GET /v1/threads?mailbox=*` | 跨邮箱列表，支持原有文件夹、标签、搜索及分页。每行返回 `mailbox` 和可空的 `ownerName` |
 | `GET /v1/threads/latest?mailbox=*` | 跨邮箱收件、草稿、任务变化标识 |
+
+同步状态中的 `attempted`、`synced`、`due`、`retryAfter` 分别是最近尝试、最近成功、可再次调度、服务商限制截止的时间戳，单位为毫秒。`failures` 是连续失败次数。暂停期间不拉取新的邮件，原有任务和定时跟进不受影响。TypeScript 客户端提供 `sources()`、`sourceDiagnostics()` 与 `checkSource(mailbox)`。
 
 详情、标记、审批、任务和 Agent 的读取接口都要传具体邮箱地址。通配符只在管理员的两个列表查询中生效。

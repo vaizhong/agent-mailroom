@@ -24,8 +24,7 @@ function json(data: unknown, status = 200) {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
-    if (url.pathname === "/v1/health")
-      return json({ version: "2.4.0-preview.1" });
+    if (url.pathname === "/v1/health") return json({ version: "2.4.0" });
     try {
       if (!url.pathname.startsWith("/v1/"))
         throw new Problem(404, "Unknown endpoint");
@@ -59,7 +58,13 @@ export default {
       return json({ error: "Internal error" }, 500);
     }
   },
-  async scheduled(_event: ScheduledController, env: Env) {
+  async scheduled(event: ScheduledController, env: Env) {
+    // The inbox poll runs every minute. Retain the five-minute timer and webhook cadence.
+    if (
+      event.cron === "* * * * *" &&
+      Math.floor(event.scheduledTime / 60000) % 5 !== 0
+    )
+      return runSources(env);
     await Promise.all([dispatch(env), runTimers(env.DB), runSources(env)]);
   },
   async email(

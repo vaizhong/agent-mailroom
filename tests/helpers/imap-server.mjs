@@ -1,5 +1,6 @@
 // Bundled only into the IMAP protocol tests. A scripted TLS endpoint with
 // arbitrary chunk boundaries and a MIME literal that resembles a tagged reply.
+let growingNext = 8;
 const encode = new TextEncoder(),
   decode = new TextDecoder();
 const responseDate = () =>
@@ -46,15 +47,22 @@ export function connect({ hostname, port }, options) {
       else if (command === "EXAMINE INBOX") {
         if (!identified || !mailbox)
           return send(tag + " NO client id required\r\n");
+        const next = mailbox.startsWith("growing@") ? growingNext : 8;
         send(
-          "* 7 EXISTS\r\n* OK [UIDVALIDITY 70] valid\r\n* OK [UIDNEXT 8] next\r\n",
+          `* ${next - 1} EXISTS\r\n* OK [UIDVALIDITY 70] valid\r\n* OK [UIDNEXT ${next}] next\r\n`,
         );
       } else if (command.startsWith("UID SEARCH UID ")) {
         const lower = Number(command.split(" ")[3].split(":")[0]);
+        const uids = [1, 2, 3, 4, 5, 6, 7];
+        if (mailbox.startsWith("growing@")) {
+          if (growingNext === 9) {
+            if (lower !== 8) throw Error("Repeated UID search");
+            uids.push(8);
+          }
+          growingNext = 9;
+        }
         send(
-          "* SEARCH " +
-            [1, 2, 3, 4, 5, 6, 7].filter((uid) => uid >= lower).join(" ") +
-            "\r\n",
+          "* SEARCH " + uids.filter((uid) => uid >= lower).join(" ") + "\r\n",
         );
       } else if (command.endsWith("(UID RFC822.SIZE INTERNALDATE)")) {
         for (const uid of args[2].split(",")) {

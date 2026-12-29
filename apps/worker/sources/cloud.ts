@@ -2,7 +2,6 @@ import { maxMessageBytes } from "../receive";
 import { gmailBase, gmailProfile, graphBase, readApi } from "./oauth";
 import {
   batchSize,
-  pageOf,
   SyncFailure,
   type Cursor,
   type Page,
@@ -63,8 +62,15 @@ function gmailMessage(id: string, access: string, since: number): RemoteMail {
       )
         return "gone";
       const received = Number(value.internalDate);
+      if (!value.internalDate || !Number.isSafeInteger(received))
+        throw new SyncFailure("protocol");
       if (received < since) return "gone";
-      const binary = atob(value.raw.replace(/-/g, "+").replace(/_/g, "/"));
+      let binary: string;
+      try {
+        binary = atob(value.raw.replace(/-/g, "+").replace(/_/g, "/"));
+      } catch {
+        throw new SyncFailure("protocol");
+      }
       if (binary.length > maxMessageBytes) return "size";
       const raw = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) raw[i] = binary.charCodeAt(i);
@@ -73,7 +79,34 @@ function gmailMessage(id: string, access: string, since: number): RemoteMail {
   };
 }
 
+// One history record may include more messages than a worker can ingest.
+// Persist only outstanding identifiers and the provider continuation. Replaying
+// an offset on a changing page could otherwise skip newly positioned messages.
+function cloudPage(
+  cursor: Cursor,
+  access: string,
+  batch: NonNullable<Cursor["pending"]>,
+): Page {
+  const { items, next, more } = batch;
+  if (items.some((item) => !item.id)) throw new SyncFailure("protocol");
+  const pending = items.slice(batchSize);
+  return {
+    items: items
+      .slice(0, batchSize)
+      .map(({ id, received }) =>
+        received === undefined
+          ? gmailMessage(id, access, cursor.since)
+          : outlookMessage(id, received, access),
+      ),
+    next: pending.length
+      ? { ...cursor, pending: { items: pending, next, more } }
+      : next,
+    more: more || !!pending.length,
+  };
+}
+
 export async function gmailPage(access: string, cursor: Cursor): Promise<Page> {
+  if (cursor.pending) return cloudPage(cursor, access, cursor.pending);
   const state = cursor.gmail!;
   const query = new URLSearchParams({ maxResults: String(batchSize) });
   if (state.page) query.set("pageToken", state.page);
@@ -85,9 +118,7 @@ export async function gmailPage(access: string, cursor: Cursor): Promise<Page> {
       messages?: { id: string }[];
       nextPageToken?: string;
     }>();
-    const items = (data.messages ?? [])
-      .reverse()
-      .map((m) => gmailMessage(m.id, access, cursor.since));
+    const items = (data.messages ?? []).reverse().map(({ id }) => ({ id }));
     const next = {
       since: cursor.since,
       gmail: {
@@ -96,7 +127,11 @@ export async function gmailPage(access: string, cursor: Cursor): Promise<Page> {
         page: data.nextPageToken,
       },
     };
-    return pageOf(cursor, items, next, !!data.nextPageToken);
+    return cloudPage(cursor, access, {
+      items,
+      next,
+      more: !!data.nextPageToken,
+    });
   }
   query.set("startHistoryId", state.history);
   query.append("historyTypes", "messageAdded");
@@ -135,12 +170,11 @@ export async function gmailPage(access: string, cursor: Cursor): Promise<Page> {
       page: data.nextPageToken,
     },
   };
-  return pageOf(
-    cursor,
-    Array.from(ids, (id) => gmailMessage(id, access, cursor.since)),
+  return cloudPage(cursor, access, {
+    items: Array.from(ids, (id) => ({ id })),
     next,
-    !!data.nextPageToken,
-  );
+    more: !!data.nextPageToken,
+  });
 }
 
 interface GraphMessage {
@@ -151,17 +185,38 @@ interface GraphMessage {
 }
 
 const inbox = graphBase + "/mailFolders/inbox/messages";
+function outlookMessage(
+  id: string,
+  received: number,
+  access: string,
+): RemoteMail {
+  return {
+    remote: id,
+    async load() {
+      const response = await readApi(
+        inbox + "/" + encodeURIComponent(id) + "/$value",
+        access,
+        [404],
+      );
+      if (response.status === 404) return "gone";
+      const raw = await bounded(response, maxMessageBytes);
+      return raw ? { raw, received } : "size";
+    },
+  };
+}
+
 export async function outlookPage(
   access: string,
   cursor: Cursor,
 ): Promise<Page> {
+  if (cursor.pending) return cloudPage(cursor, access, cursor.pending);
   const params = new URLSearchParams({
     $select: "id,receivedDateTime,isDraft",
     $filter: "receivedDateTime ge " + new Date(cursor.since).toISOString(),
     $orderby: "receivedDateTime desc",
   });
   const url = cursor.outlook ?? inbox + "/delta?" + params;
-  if (new URL(url).origin !== "https://graph.microsoft.com")
+  if (URL.parse(url)?.origin !== "https://graph.microsoft.com")
     throw new SyncFailure("protocol");
   const res = await readApi(url, access, [410]);
   if (res.status === 410 && cursor.outlook)
@@ -174,8 +229,9 @@ export async function outlookPage(
   }>();
   const page = data["@odata.nextLink"];
   const outlook = page ?? data["@odata.deltaLink"];
-  if (!outlook || new URL(outlook).origin !== "https://graph.microsoft.com")
+  if (!outlook || URL.parse(outlook)?.origin !== "https://graph.microsoft.com")
     throw new SyncFailure("protocol");
+  if (!Array.isArray(data.value)) throw new SyncFailure("protocol");
   const active = new Map<string, GraphMessage>();
   for (const m of data.value) {
     // Folder delta can also include read-state changes outside the requested window.
@@ -187,32 +243,20 @@ export async function outlookPage(
       active.delete(m.id);
     else active.set(m.id, m);
   }
-  const items = [...active.values()].reverse().map(
-    (message): RemoteMail => ({
-      remote: message.id,
-      async load() {
-        const response = await readApi(
-          inbox + "/" + encodeURIComponent(message.id) + "/$value",
-          access,
-          [404],
-        );
-        if (response.status === 404) return "gone";
-        const raw = await bounded(response, maxMessageBytes);
-        return raw
-          ? { raw, received: Date.parse(message.receivedDateTime) }
-          : "size";
-      },
-    }),
-  );
-  return pageOf(
-    cursor,
+  const items = [...active.values()].reverse().map((message) => {
+    const received = Date.parse(message.receivedDateTime);
+    if (!Number.isFinite(received) || !message.id)
+      throw new SyncFailure("protocol");
+    return { id: message.id, received };
+  });
+  return cloudPage(cursor, access, {
     items,
-    {
+    next: {
       outlook,
       since: page
         ? cursor.since
         : Math.max(cursor.since, Date.now() - 86400000),
     },
-    !!page,
-  );
+    more: !!page,
+  });
 }
