@@ -1,3 +1,4 @@
+import { manageSources } from "./sources/manage";
 import { settings } from "./settings";
 import { automation } from "./automation/settings";
 import {
@@ -22,9 +23,12 @@ export async function manage(
   actor: Actor,
   request: Request,
   path: string,
+  ctx: ExecutionContext,
 ) {
   if (actor.scope !== "admin") throw new Problem(403, "Admin access required");
   const db = env.DB;
+  if (path === "/admin/sources" || path.startsWith("/admin/sources/"))
+    return manageSources(env, request, path, ctx);
   if (path === "/admin/automation" || path.startsWith("/admin/automation/"))
     return automation(env, request, path);
   const route = request.method + " " + path;

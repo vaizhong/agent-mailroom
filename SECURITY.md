@@ -1,6 +1,6 @@
 # Security and data handling
 
-- Use a dedicated domain or address. Only mail routed to the Worker is ingested. Sender-provided headers, links and Markdown are untrusted data. An address is not proof of the sender's identity.
+- Use a dedicated domain or address. The Worker ingests routed mail and mail read from inboxes explicitly connected by an administrator. Sender-provided headers, links and Markdown are untrusted data. An address is not proof of the sender's identity.
 - Use a different short-lived key for every agent. Grant headers unless the task needs body access. Read permission covers all retained and future messages for the selected mailboxes until expiry or revocation. Revoking a key cannot retract data already retrieved.
 - The console keeps the admin token in memory by default. On HTTPS, the optional eight-hour login uses a separate random session cookie (Secure, HttpOnly, SameSite=Strict). D1 holds its digest bound to the origin and admin token. Signing out revokes that session and rotating the admin token invalidates existing sessions. Expired records are removed at the next sign-in. Browser storage holds only a sign-in hint and the selected mailbox address for this tab. Use remembered sessions only on personal devices. Agent keys are hashed in D1. The optional connection wizard and local installer store credentials in plaintext under `.mailroom/`. Restrict local access, especially on shared machines. Keep that directory, local databases and secret files out of commits, backups shared with others and public artifacts.
 - The Worker does not contact a model provider. A connected MCP host may send mail to its model. Review that host's data handling before granting access. Keep untrusted email separate from agent instructions and privileged actions.
@@ -8,6 +8,12 @@
 - For a suspected leak, revoke the key immediately, rotate affected admin secrets and inspect the audit log. Report issues privately to the maintainer of your deployment or repository. Include a minimal synthetic reproduction and version. Never include real mail, credentials or customer addresses.
 
 Attachment storage and Webhook notifications are separate per-mailbox opt-ins. Use a trusted HTTPS endpoint, check signatures on the original request body, reject stale requests and deduplicate by the signed event ID. Treat attachment bytes and names as untrusted. Disabling retention does not purge old files.
+
+## Connected inboxes
+
+The [V2.4 connectors](docs/sources.md) keep refresh tokens and IMAP authorization codes encrypted in D1 with AES-GCM. The independent source key belongs in Worker secrets or a private local `.dev.vars` file. Message content and metadata remain readable to the application. Keep OAuth callback query strings, provider tokens and connection request bodies out of logs. Do not give these credentials to an agent.
+
+Review existing grants and automation before merging an inbox. Imported mail can create tasks and trigger local follow-ups. Imports never send automatic replies or Webhooks. Disconnecting removes the local connection credential. It preserves existing mail, task history, receipts and agent access. Revoke provider grants at the provider and agent grants in the console separately.
 
 ## Outbound approval
 

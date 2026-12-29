@@ -597,3 +597,14 @@
     padding-inline: 2px;
   }
 }
+.chips .source-address {
+  color: #18528f;
+  background: #e8f2fc;
+  max-width: 100%;
+}
+.conversation-mailbox {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #48627f;
+  overflow-wrap: anywhere;
+}

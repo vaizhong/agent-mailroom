@@ -6,6 +6,12 @@ export interface Env {
   OUTBOUND_FROM?: string;
   AUTO_REPLY_FROM?: string;
   ADMIN_TOKEN: string;
+  MAILROOM_SOURCE_KEY?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  MICROSOFT_CLIENT_ID?: string;
+  MICROSOFT_CLIENT_SECRET?: string;
+  CONSOLE_ORIGIN?: string;
   WEBHOOK_URL?: string;
   WEBHOOK_SECRET?: string;
 }

@@ -9,13 +9,17 @@
 
 如果创建 D1 后中断，先核对本地 `cloud.json` 与 Cloudflare 面板中的新数据库。如果配置没有写回，仅在确认新数据库身份后，补回 `d1_databases` 项中的 `binding`（DB）、`database_name` 和 `database_id` 再重跑。请勿使用现有业务库。生产迁移前先备份。参阅 [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/)。
 
-## 升级到 V2.3
+## 升级到 V2.4 预览版
+
+保留现有实例和 Secrets，备份 D1 并在副本上验证。从 V2.3 升级只新增 `0008_sources.sql`，包含连接、导入记录、默认负责人和列表索引。更新后检查 `/v1/health` 返回 `2.4.0-preview.1`，核对已有邮件、Agent 权限和定时任务。需要接入外部地址时，再配置独立的 `MAILROOM_SOURCE_KEY` 和对应的 OAuth 客户端。详见[接入已有邮箱](sources.md)。
+
+## 从更早版本升级
 
 先导出目标实例的 D1 并记录当前 Worker 版本，在副本验证后再升级。保留 D1 绑定、原有 Secrets、发件白名单和每 5 分钟的定时触发器。V2.2 需应用 `0007_automation.sql`，V2.0 或 V2.1 分别从 0004 或 0005 顺序执行到 0007。迁移会复制和重建发信表，升级前请核对容量，安排低流量窗口。安装器和按钮部署都在上传前应用待执行迁移。
 
-更新后确认 `/v1/health` 返回 `2.3.0`，核对旧邮件、任务、待审批列表和已发送记录。自动化默认关闭。只有需要真实模板回复时才额外配置 `AUTO_REPLY_FROM`，列出允许发送回执的邮箱地址，再由管理员确认模板。详见[智能自动化](automation.md)。使用 HTTPS 时可以选择保持登录，管理员令牌轮换后需要重新登录。
+处理完上述迁移后继续应用 0008，核对旧邮件、任务、待审批列表和已发送记录。自动化默认关闭。只有需要真实模板回复时才额外配置 `AUTO_REPLY_FROM`，列出允许发送回执的邮箱地址，再由管理员确认模板。详见[智能自动化](automation.md)。使用 HTTPS 时可以选择保持登录，管理员令牌轮换后需要重新登录。
 
-## 接收真实邮件
+## 使用 Cloudflare Email Routing 接收域名邮件
 
 - 建议使用已启用 Email Routing 的独立测试域名和全新地址。不要为测试更改现用域名的 MX、全收规则或已有转发。若域名已经使用其他邮件服务，请另选独立域名。
 - Cloudflare 面板中进入域名的 Email Routing 路由规则，创建与控制台邮箱地址完全一致的自定义地址，动作选 **Send to a Worker**，目标选刚部署的 Worker。参阅 [Email Workers](https://developers.cloudflare.com/email-routing/email-workers/)。

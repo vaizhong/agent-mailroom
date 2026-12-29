@@ -1,19 +1,17 @@
 import "./style.css";
 import { Brand, SignIn, lastBox } from "./login";
-import { matchingBoxes } from "./mailbox-picker";
+import { MailboxManager } from "./sources/manager";
+import { unified } from "../../packages/core/sources";
 import { ConversationView } from "./conversation";
 import "./navigation.css";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Ellipsis,
   ArrowLeft,
-  ArrowUpRight,
   Bot,
-  Check,
   ListChecks,
   CodeXml,
-  Copy,
   Inbox,
   KeyRound,
   LogOut,
@@ -22,7 +20,6 @@ import {
   ScrollText,
   Send,
   ShieldCheck,
-  SlidersHorizontal,
   Workflow,
 } from "lucide-react";
 import { ConsoleApi, describe, stamp } from "./api";
@@ -30,7 +27,6 @@ import { Connect, Modal, NewItem } from "./forms";
 import { TaskCenter } from "./tasks";
 import { AutomationCenter } from "./automation/center";
 import { Outbox } from "./outbox";
-import { Inbound } from "./inbound";
 import { MailboxView } from "./mailbox";
 import type { MailTarget } from "../../packages/core/threads";
 import type { Agent, Mailbox, Entry } from "../../packages/core/contracts";
@@ -45,79 +41,6 @@ const pages = {
   connect: { label: "接入指南", icon: CodeXml },
 };
 type Page = keyof typeof pages;
-function Boxes({
-  boxes,
-  api,
-  open,
-}: {
-  boxes: Mailbox[];
-  api: ConsoleApi;
-  open: (b: Mailbox) => void;
-}) {
-  const [settings, configure] = useState<string>();
-  const [copied, set] = useState("");
-  const [query, search] = useState("");
-  const visible = matchingBoxes(boxes, query);
-  return (
-    <div className="panel">
-      <div className="manage-query">
-        <input
-          type="search"
-          aria-label="搜索邮箱"
-          placeholder="搜索地址或邮箱名称"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        <small>{visible.length} 个邮箱</small>
-      </div>
-      {!visible.length && <p className="center">没有匹配的邮箱</p>}
-      {visible.map((b) => (
-        <div key={b.address} className="record box">
-          <button className="identity" onClick={() => open(b)}>
-            <span className="glyph">
-              <Inbox />
-            </span>
-            <span>
-              <b>{b.label}</b>
-              <small>{b.address}</small>
-            </span>
-          </button>
-          <span className="count">{b.count} 封</span>
-          <time>{b.latest ? stamp(b.latest) : "暂无来信"}</time>
-          <button
-            title="复制邮箱地址"
-            onClick={() =>
-              navigator.clipboard
-                .writeText(b.address)
-                .then(() => set(b.address))
-                .catch(() => set("failed"))
-            }
-          >
-            {copied === b.address ? <Check /> : <Copy />}
-          </button>
-          <button
-            onClick={() => configure(b.address)}
-            title="收信设置"
-            aria-label={"收信设置 " + b.address}
-          >
-            <SlidersHorizontal />
-          </button>
-          <button onClick={() => open(b)} title="查看邮件">
-            <ArrowUpRight />
-          </button>
-        </div>
-      ))}
-      {settings && (
-        <Inbound
-          api={api}
-          mailbox={settings}
-          close={() => configure(undefined)}
-        />
-      )}
-      {copied === "failed" && <p role="alert">请直接选中邮箱地址复制</p>}
-    </div>
-  );
-}
 function Agents({
   agents,
   revoke,
@@ -198,7 +121,9 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   const [target, focus] = useState<MailTarget>();
   const [more, menu] = useState(false);
   const [box, open] = useState(() => sessionStorage.getItem(lastBox) ?? "");
+  const [context, setContext] = useState<string>();
   function selectThread(next?: MailTarget) {
+    if (next) setContext(next.mailbox);
     if (next && !target && !history.state?.mail)
       history.pushState({ mail: true }, "");
     if (!next && history.state?.mail) history.replaceState(null, "");
@@ -253,7 +178,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   const [queueTick, refreshQueue] = useState(0);
   const [modal, show] = useState<"boxes" | "agents" | Agent>();
   const [error, fail] = useState("");
-  const reload = () => refresh((t) => t + 1);
+  const reload = useCallback(() => refresh((t) => t + 1), []);
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -287,17 +212,21 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   const dismiss = () => show(undefined);
   const mailView = tab === "boxes" && !manage && !!data?.boxes.length;
   const active =
-    data?.boxes.find((b) => b.address === box) ??
+    data?.boxes.find((b) => b.address === (box === unified ? context : box)) ??
     data?.boxes.reduce<Mailbox | undefined>(
       (a, b) => (!a || (a.latest ?? 0) < (b.latest ?? 0) ? b : a),
       undefined,
     );
+  const scope =
+    data && data.boxes.length > 1 && (!box || box === unified)
+      ? unified
+      : active?.address;
   useEffect(() => {
-    if (active?.address) {
-      open(active.address);
-      sessionStorage.setItem(lastBox, active.address);
+    if (scope) {
+      open(scope);
+      sessionStorage.setItem(lastBox, scope);
     }
-  }, [active?.address]);
+  }, [scope]);
   const linked = tab !== "boxes" && target;
   const secondary: Page[] = ["automation", "agents", "events", "connect"];
   return (
@@ -349,14 +278,14 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
           </button>
         </div>
         <section className="content">
-          {active && data && (
+          {scope && data && (
             <div className="mail-container" hidden={!mailView}>
               <MailboxView
-                key={active.address}
+                key={scope}
                 visible={mailView}
                 api={api}
                 boxes={data.boxes}
-                box={active}
+                mailbox={scope}
                 agents={data.agents}
                 selectBox={(address) => {
                   open(address);
@@ -436,33 +365,32 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                   agents={data.agents}
                   tick={tick}
                 />
-              ) : counts[tab] === 0 ? (
-                <div className="panel empty">
-                  <KeyRound />
-                  <h2>
-                    {tab === "boxes"
-                      ? "创建第一个收件地址"
-                      : tab === "agents"
-                        ? "还没有 Agent"
-                        : "暂无访问记录"}
-                  </h2>
-                  <p>
-                    {tab === "boxes"
-                      ? "先添加域名邮箱，再为 Agent 分配访问权限。"
-                      : tab === "agents"
-                        ? "每个 Agent 使用独立密钥，只能访问获准的邮箱。"
-                        : "最近 100 条操作将在这里显示。"}
-                  </p>
-                </div>
               ) : tab === "boxes" ? (
-                <Boxes
+                <MailboxManager
                   api={api}
                   boxes={data.boxes}
-                  open={(b) => {
-                    open(b.address);
+                  agents={data.agents}
+                  reload={reload}
+                  tick={tick}
+                  connected={() => {
+                    settings(true);
+                    reload();
+                  }}
+                  open={(address) => {
+                    open(address);
                     settings(false);
                   }}
                 />
+              ) : counts[tab] === 0 ? (
+                <div className="panel empty">
+                  <KeyRound />
+                  <h2>{tab === "agents" ? "还没有 Agent" : "暂无访问记录"}</h2>
+                  <p>
+                    {tab === "agents"
+                      ? "每个 Agent 使用独立密钥，只能访问获准的邮箱。"
+                      : "最近 100 条操作将在这里显示。"}
+                  </p>
+                </div>
               ) : tab === "agents" ? (
                 <Agents agents={data.agents} revoke={show} />
               ) : (
@@ -518,7 +446,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
       {typeof modal === "string" && (
         <NewItem
           boxes={data?.boxes ?? []}
-          agent={modal === "agents"}
+          kind={modal}
           api={api}
           close={dismiss}
           done={reload}

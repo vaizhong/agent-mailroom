@@ -6,6 +6,7 @@ import type {
   AutomationSettings,
 } from "../../../packages/core/contracts";
 import { Modal } from "../forms";
+import { taskAgents } from "../agent-access";
 import { TaskFields } from "./task-fields";
 import { RulePreview } from "./preview";
 
@@ -62,13 +63,7 @@ export function RuleEditor({
     warn("");
     set({ ...rule, ...data });
   };
-  const available = agents.filter(
-    (a) =>
-      a.tasks &&
-      !a.revoked &&
-      a.expires > Date.now() &&
-      a.mailboxes.includes(mailbox),
-  );
+  const available = taskAgents(agents, mailbox);
   const { match, task, reply } = rule;
   const mode = config.mode;
   function validate(e: FormEvent<HTMLFormElement>) {

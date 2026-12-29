@@ -135,19 +135,21 @@ export function Connect({ secret }: { secret?: string }) {
 export function NewItem({
   api,
   boxes,
-  agent,
+  kind,
   done,
   close,
 }: {
   api: ConsoleApi;
   boxes: Mailbox[];
-  agent: boolean;
+  kind: "boxes" | "agents" | "taskAgent";
   done: () => void;
   close: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [canWrite, allowWrite] = useState(false);
+  const agent = kind !== "boxes";
+  const taskAgent = kind === "taskAgent";
+  const [canWrite, allowWrite] = useState(taskAgent);
   const [secret, setSecret] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -181,7 +183,15 @@ export function NewItem({
   }
   return (
     <Modal
-      title={secret ? "保存 Agent 密钥" : agent ? "新建 Agent" : "新建邮箱"}
+      title={
+        secret
+          ? "保存 Agent 密钥"
+          : taskAgent
+            ? "新建任务 Agent"
+            : agent
+              ? "新建 Agent"
+              : "新建邮箱"
+      }
       close={close}
     >
       {secret ? (
@@ -219,6 +229,7 @@ export function NewItem({
                   读取权限
                   <select
                     name="scope"
+                    defaultValue={taskAgent ? "read" : "headers"}
                     onChange={(e) => allowWrite(e.target.value !== "headers")}
                   >
                     <option value="headers">仅邮件头</option>
@@ -256,6 +267,7 @@ export function NewItem({
                   key={String(canWrite)}
                   type="checkbox"
                   name="tasks"
+                  defaultChecked={taskAgent && canWrite}
                   disabled={!canWrite}
                 />
                 允许认领、交接和完成任务{!canWrite && "（需读取正文）"}
@@ -279,8 +291,8 @@ export function NewItem({
                 <input name="label" maxLength={60} placeholder="客户支持" />
               </label>
               <p>
-                创建后，在 Cloudflare Email Routing 为该地址添加指向本 Worker
-                的独立规则。
+                创建后可在「管理邮箱」接入同名的已有账号。自有域名邮箱也可通过
+                Cloudflare Email Routing 接收来信。
               </p>
             </>
           )}

@@ -1,4 +1,6 @@
-# V2.2 会话邮箱
+# 会话邮箱
+
+V2.4 支持[多邮箱聚合与默认分派](sources.md)。有两个以上地址时，从邮箱选择器进入 **统一收件箱**，可以按地址、正文、主题或在办任务负责人搜索。来源地址和负责人随邮件显示，任务中心与智能自动化会沿用当前打开邮件的地址。
 
 ## 试用一次完整的客服处理流程
 
@@ -43,12 +45,13 @@ node scripts/start.mjs --demo --mailbox
 
 ## 管理接口
 
+- 管理员可用 `mailbox=*` 汇总列表和查询 `/v1/threads/latest`。会话详情和变更须传该行的具体 `mailbox`。
 - `GET /v1/threads?mailbox=...&folder=inbox` 支持 `inbox`、`unread`、`starred`、`sent`、`pending`、`tasks`、`archive`、`all`。可选参数有 `q`、`label`、`before`。
 - `GET /v1/threads/{id}?mailbox=...` 接受来信或草稿 ID。桌面和手机共用此接口。
 - 对同一地址发起 `POST`，JSON 中的 `action` 可为 `star`、`unstar`、`read`、`unread`、`archive`、`restore`、`label`、`unlabel`。已读和归档须传入界面所展示的 `through`，标签操作须传入 1 至 32 个字符的 `label`。
 
 ## 升级和会话边界
 
-先备份 D1，在独立测试实例验证升级。从 V2.1 升级到 V2.3 需按顺序应用 0005 至 0007。更早版本先完成之前的迁移。迁移会回填历史会话关系，保留原邮件、草稿和任务。详见[部署说明](deployment.md)。
+先备份 D1，在独立测试实例验证升级。从 V2.1 升级到 V2.4 预览版需按顺序应用 0005 至 0008。更早版本先完成之前的迁移。迁移会回填历史会话关系，保留原邮件、草稿和任务。详见[部署说明](deployment.md)。
 
 邮件按邮箱隔离，优先通过 Message-ID、References 和 In-Reply-To 及本地回复关系关联。主题相同不会自动合并。旧邮件缺少关联头，或独立发信后收到的回信没有可匹配的邮件标识时，可能分为不同会话。

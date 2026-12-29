@@ -2,9 +2,19 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom)
 
-[中文](README.md) · [V2.3 automation](docs/automation.md) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
+[中文](README.md) · [V2.4 unified inbox](docs/sources.md) · [V2.3 automation](docs/automation.md) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
 
 A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
+
+## V2.4 preview · Unified inbox
+
+Bring existing Gmail and Outlook inboxes into the console through OAuth. Connect QQ Mail and NetEase 163 with an IMAP authorization code. Search across accounts, check each conversation’s source address and assign a default agent per mailbox. Agents still need explicit grants for each address. The connectors read incoming mail only. Imported messages can trigger local tasks and handoffs but never automatic replies or Webhooks.
+
+![Separate billing and support conversations for one order](docs/screenshots/unified.png)
+
+Run `node setup.mjs demo:unified`, open the [local demo](http://127.0.0.1:8804/) and sign in with `.mailroom/preview-v24/admin-token`. Search for `1056` and open **最近任务** to transfer a task. This demo uses synthetic mail and rejects real accounts.
+
+For an existing V2.3 installation, back up D1 and apply `0008_sources.sql` using the original deployment method. To connect real mailboxes, set a separate random 32-byte `MAILROOM_SOURCE_KEY` as 64 hex characters. OAuth also requires the provider's client ID and secret and a Web redirect URI ending in `/oauth`. [Setup, synchronization and permissions](docs/sources.md)
 
 ## V2.3 · Mailbox automation
 
@@ -26,7 +36,7 @@ Automation starts disabled on real mailboxes. Automatic acknowledgements require
 - Review the recipient, original message and text before approving or returning a draft. Real sending requires Resend and an explicit sender allowlist. Provider acceptance does not prove delivery.
 - On personal devices the HTTPS console can keep you signed in for eight hours. Signing out revokes this session.
 
-**Upgrade to V2.3** by backing up D1 and preserving existing bindings and secrets. Rehearse the migration on a copy. Apply 0007 from V2.2, 0005–0007 from V2.1, or 0004–0007 from V2.0. Migration 0007 rebuilds the outbox with its existing data. Existing grants remain unchanged. Only future messages can trigger new rules. [Deployment guide](docs/deployment.md)
+**Older upgrades** start by backing up D1 and preserving existing bindings and secrets. Rehearse the migration on a copy. Apply 0007–0008 from V2.2, 0005–0008 from V2.1, or 0004–0008 from V2.0. Migration 0007 rebuilds the outbox with its existing data. Existing grants remain unchanged. Only future messages can trigger new rules. [Deployment guide](docs/deployment.md)
 
 ## Incoming mail and notifications
 
@@ -62,4 +72,4 @@ V1.5 adds optional attachment retention and signed Webhooks. Both are off by def
 
 For notifications, configure an HTTPS `WEBHOOK_URL` and an independent `WEBHOOK_SECRET` (at least 32 characters) as Worker secrets. Review the destination and opt in each mailbox. The notification contains the event type, mailbox, message ID and receipt time. Verify the raw payload with `verifyWebhook(body, headers, secret)` from `dist/sdk.mjs` and deduplicate by the signed ID. See [the integration example](docs/inbound.md).
 
-Outbound delivery is disabled by default. The Worker never forwards mail, loads remote images or calls an AI model. Maximum raw size is 8 MiB. Combined extracted bodies are capped at 1,500,000 bytes. Messages and audit events have no automatic expiry. Use dedicated mailboxes, establish a retention policy and treat all mail as untrusted input. Review [security notes](SECURITY.md) before use. Run `npm run typecheck`, `npm run build` and `node --test tests/automation*.test.mjs` for focused checks.
+Outbound delivery is disabled by default. The Worker never forwards mail, loads remote images or calls an AI model. Maximum raw size is 8 MiB. Combined extracted bodies are capped at 1,500,000 bytes. Messages and audit events have no automatic expiry. Use dedicated mailboxes, establish a retention policy and treat all mail as untrusted input. Review [security notes](SECURITY.md) before use. Run `npm run typecheck`, `npm run build` and `node --test tests/sources*.test.mjs tests/unified.test.mjs` for focused checks.

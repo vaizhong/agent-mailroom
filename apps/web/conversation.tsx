@@ -171,7 +171,7 @@ function Letter({
           {incoming ? (
             <button disabled={busy} onClick={task}>
               <ClipboardCheck />
-              {item.task ? "处理任务" : "加入任务中心"}
+              {item.task ? "处理任务" : "创建任务并分派"}
             </button>
           ) : (
             <button
@@ -421,6 +421,7 @@ export function ConversationView({
       )}
       {data && current ? (
         <div className="timeline">
+          <div className="conversation-mailbox">{mailbox}</div>
           <h2 dir="auto">{current.subject}</h2>
           {(pending || recentTask || data.labels.length > 0) && (
             <div className="thread-shortcuts">

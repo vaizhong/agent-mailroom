@@ -14,6 +14,7 @@ await Promise.all([
     entryPoints: ["apps/worker/index.ts"],
     outfile: "dist/worker.mjs",
     platform: "neutral",
+    external: ["cloudflare:sockets"],
     mainFields: ["module", "main"],
     minify: true,
   }),
@@ -31,13 +32,16 @@ await Promise.all([
   }),
   build({
     ...options,
-    entryPoints: ["apps/web/index.tsx"],
-    outfile: "dist/web/app.js",
+    entryPoints: {
+      app: "apps/web/index.tsx",
+      oauth: "apps/web/sources/callback.ts",
+    },
+    outdir: "dist/web",
     jsx: "automatic",
     minify: true,
     define: { "process.env.NODE_ENV": '"production"' },
   }),
-  ...["index.html", "_headers"].map((file) =>
+  ...["index.html", "oauth.html", "_headers"].map((file) =>
     copyFile("apps/web/" + file, "dist/web/" + file),
   ),
 ]);

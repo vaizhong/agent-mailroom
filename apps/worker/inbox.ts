@@ -116,7 +116,7 @@ export async function inbox(
     const query = db.prepare(
       `SELECT b.address,b.label,
       (SELECT count(*) FROM messages WHERE mailbox=b.address) count,
-      (SELECT received FROM messages WHERE mailbox=b.address ORDER BY seq DESC LIMIT 1) latest
+      (SELECT max(received) FROM messages WHERE mailbox=b.address) latest
       FROM mailboxes b` +
         where +
         " ORDER BY b.address",

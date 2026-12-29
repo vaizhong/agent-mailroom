@@ -6,9 +6,11 @@ import { randomBytes } from "node:crypto";
 // Local runtime uses only generated data and a local D1 emulator.
 export async function localRuntime({
   persist,
+  scriptPath = resolve("dist/worker.mjs"),
   webhookUrl,
   webhookSecret,
   outboundService,
+  sourceBindings = {},
   demo = false,
   mockSender,
   mockAutoReply = false,
@@ -17,12 +19,13 @@ export async function localRuntime({
   const mf = new Miniflare({
     modules: true,
     unsafeTriggerHandlers: true,
-    scriptPath: resolve("dist/worker.mjs"),
+    scriptPath,
     modulesRoot: resolve("dist"),
     compatibilityDate: "2026-05-15",
     host: "127.0.0.1",
     port: 0,
     bindings: {
+      ...sourceBindings,
       ADMIN_TOKEN: token,
       ...(demo ? { MAILROOM_DEMO: "1" } : {}),
       ...(outboundService && mockSender

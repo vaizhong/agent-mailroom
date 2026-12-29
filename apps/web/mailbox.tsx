@@ -1,3 +1,4 @@
+import { unified } from "../../packages/core/sources";
 import { MailboxPicker } from "./mailbox-picker";
 import "./mailbox.css";
 import { useEffect, useRef, useState } from "react";
@@ -45,11 +46,13 @@ const mainFolders: Folder[] = ["inbox", "sent", "pending", "unread"];
 
 function Row({
   item,
+  combined,
   active,
   open,
   star,
 }: {
   item: Conversation;
+  combined: boolean;
   active: boolean;
   open: () => void;
   star: () => void;
@@ -73,6 +76,11 @@ function Row({
         <strong>{item.subject}</strong>
         <span className="excerpt">{item.preview || "无文本正文"}</span>
         <span className="chips">
+          {combined && (
+            <small className="source-address" title={item.mailbox}>
+              {item.mailbox}
+            </small>
+          )}
           {item.count > 1 && <small>{item.count} 封</small>}
           {item.files && <Paperclip />}
           {!!item.pending && (
@@ -82,7 +90,19 @@ function Row({
             <small>{labels[item.state as keyof typeof labels]}</small>
           )}
           {!!item.taskCount && (
-            <small className="has-task">任务 {item.taskCount}</small>
+            <small
+              className="has-task"
+              title={
+                item.ownerName
+                  ? "最近更新的在办任务负责人 · " + item.ownerName
+                  : undefined
+              }
+            >
+              {item.ownerName
+                ? item.ownerName +
+                  (item.taskCount > 1 ? " · " + item.taskCount : "")
+                : "任务 " + item.taskCount}
+            </small>
           )}
           {item.labels.map((name) => (
             <small key={name}>{name}</small>
@@ -103,7 +123,7 @@ function Row({
 export function MailboxView({
   api,
   boxes,
-  box,
+  mailbox,
   agents,
   selectBox,
   target,
@@ -114,7 +134,7 @@ export function MailboxView({
 }: {
   api: ConsoleApi;
   boxes: Mailbox[];
-  box: Mailbox;
+  mailbox: string;
   agents: Agent[];
   selectBox: (address: string) => void;
   target?: MailTarget;
@@ -123,7 +143,7 @@ export function MailboxView({
   visible: boolean;
   manage: () => void;
 }) {
-  const mailbox = box.address;
+  const combined = mailbox === unified;
   const [folder, choose] = useState<Folder>("inbox");
   const [label, tag] = useState("");
   const [input, type] = useState("");
@@ -222,7 +242,7 @@ export function MailboxView({
   }
   async function star(item: Conversation) {
     try {
-      const flags = await api.mark(mailbox, item.id, {
+      const flags = await api.mark(item.mailbox, item.id, {
         action: item.starred ? "unstar" : "star",
       });
       patch(item.id, flags);
@@ -240,7 +260,7 @@ export function MailboxView({
   function step(direction: number) {
     const item = rows[index + direction];
     if (!item || index < 0) return;
-    select({ mailbox, id: item.id });
+    select({ mailbox: item.mailbox, id: item.id });
     list.current
       ?.querySelectorAll(".mail-row")
       [index + direction]?.scrollIntoView({ block: "nearest" });
@@ -264,7 +284,8 @@ export function MailboxView({
       }
       if (e.key === "j" || e.key === "k") {
         e.preventDefault();
-        if (!target && rows[0]) select({ mailbox, id: rows[0].id });
+        if (!target && rows[0])
+          select({ mailbox: rows[0].mailbox, id: rows[0].id });
         else step(e.key === "j" ? 1 : -1);
       }
     };
@@ -274,7 +295,12 @@ export function MailboxView({
   return (
     <div className={"mail-layout" + (target ? " reading" : "")}>
       <header className="mail-head">
-        <MailboxPicker boxes={boxes} value={mailbox} select={selectBox} />
+        <MailboxPicker
+          combine
+          boxes={boxes}
+          value={mailbox}
+          select={selectBox}
+        />
         <button onClick={manage} title="管理邮箱">
           <Settings2 />
           <span>管理邮箱</span>
@@ -300,8 +326,12 @@ export function MailboxView({
             onChange={(e) => type(e.target.value)}
             maxLength={150}
             id="mail-search"
-            aria-label="搜索当前邮箱"
-            placeholder="搜索地址、主题、正文或 Agent"
+            aria-label={combined ? "搜索所有邮箱" : "搜索当前邮箱"}
+            placeholder={
+              combined
+                ? "搜索所有邮箱的地址、主题、正文或 Agent"
+                : "搜索地址、主题、正文或 Agent"
+            }
           />
           {(q || input) && (
             <button
@@ -407,9 +437,10 @@ export function MailboxView({
             <Row
               key={item.id}
               item={item}
+              combined={combined}
               active={item.id === target?.id}
               star={() => star(item)}
-              open={() => select({ mailbox, id: item.id })}
+              open={() => select({ mailbox: item.mailbox, id: item.id })}
             />
           ))}
           {busy ? (

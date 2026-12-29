@@ -1,2 +1,10 @@
 # Generate a unique admin token of at least 32 random bytes.
 ADMIN_TOKEN=
+
+# Optional inbox connectors. Generate an independent 32-byte source key with
+# node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+# MAILROOM_SOURCE_KEY=
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# MICROSOFT_CLIENT_ID=
+# MICROSOFT_CLIENT_SECRET=

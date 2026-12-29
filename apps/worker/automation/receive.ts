@@ -17,6 +17,7 @@ interface Arrival {
   id: string;
   received: number;
   from: string;
+  imported: boolean;
   mail: Mail;
 }
 function single(headers: Header[], name: string) {
@@ -103,7 +104,12 @@ export function applyAutomation(
   const { task, reply } = rule;
   const next = task?.next;
   const due = dueAt(next, received);
-  const skip = reply ? suppressed(env, rule, arrival) : null;
+  // A pulled MIME copy cannot attest an SMTP envelope or authorize a reply.
+  const skip = reply
+    ? arrival.imported
+      ? "imported"
+      : suppressed(env, rule, arrival)
+    : null;
   batch.push(
     db
       .prepare(

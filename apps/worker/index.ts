@@ -1,3 +1,4 @@
+import { runSources } from "./sources/sync";
 import { consoleActor, session } from "./session";
 import { workspace } from "./workspace";
 import { tasks } from "./tasks";
@@ -21,9 +22,10 @@ function json(data: unknown, status = 200) {
 }
 
 export default {
-  async fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
-    if (url.pathname === "/v1/health") return json({ version: "2.3.0" });
+    if (url.pathname === "/v1/health")
+      return json({ version: "2.4.0-preview.1" });
     try {
       if (!url.pathname.startsWith("/v1/"))
         throw new Problem(404, "Unknown endpoint");
@@ -42,7 +44,7 @@ export default {
       if (/^\/(?:admin\/)?outbox(?:\/|$)/.test(path))
         return json(await outbox(env, actor, request, path));
       if (path.startsWith("/admin/"))
-        return json(await manage(env, actor, request, path));
+        return json(await manage(env, actor, request, path, ctx));
       if (request.method !== "GET")
         throw new Problem(405, "Read-only endpoint");
       if (path === "/me") return json(actor);
@@ -58,7 +60,7 @@ export default {
     }
   },
   async scheduled(_event: ScheduledController, env: Env) {
-    await Promise.all([dispatch(env), runTimers(env.DB)]);
+    await Promise.all([dispatch(env), runTimers(env.DB), runSources(env)]);
   },
   async email(
     message: ForwardableEmailMessage,

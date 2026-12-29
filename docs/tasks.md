@@ -1,5 +1,7 @@
 # 多 Agent 协作
 
+V2.4 可在 **管理邮箱** 为每个地址选择默认负责人。自动化规则的任务优先，其他新邮件按默认负责人分派。若该 Agent 已失效，未完成任务回到待认领。更换默认设置不会改派历史任务。[多邮箱操作指南](sources.md)
+
 ## V2.3 自动分派与定时任务
 
 在[智能自动化](automation.md)配置按条件分派、定时提醒或转派、Agent 完成后交接。新规则创建任务时使用其指定分类。其他来信仍按原自动分类处理。查看 `task_list` 的 `mine` 获取分派给自己的任务，`reminded` 查询需跟进的未完成任务。CLI 支持 `tasks <mailbox> [mine|open|working|reminded|done|all]`。

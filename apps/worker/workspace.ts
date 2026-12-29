@@ -1,4 +1,5 @@
 import { type Actor, addressOf, input, audit, Problem } from "./auth";
+import { unified } from "../../packages/core/sources";
 import { listThreads, timeline } from "./thread-list";
 import type { MailFlags } from "../../packages/core/threads";
 
@@ -137,20 +138,25 @@ export async function workspace(
     };
   }
   const params = new URL(request.url).searchParams;
+  // Only an admin can aggregate. A conversation or write always needs a real address.
+  if (
+    request.method === "GET" &&
+    (path === "/threads" || path === "/threads/latest")
+  ) {
+    const scope = params.get("mailbox");
+    const mailbox = scope === unified ? null : addressOf(scope);
+    if (path === "/threads") return listThreads(db, mailbox, params);
+    const filter = mailbox ? "WHERE mailbox=?1" : "";
+    const latest = db.prepare(
+      `SELECT json_array(
+        (SELECT coalesce(max(seq),0) FROM messages ${filter}),
+        (SELECT revision FROM outbox ${filter} ORDER BY updated DESC,seq DESC LIMIT 1),
+        (SELECT revision FROM tasks ${filter} ORDER BY updated DESC,seq DESC LIMIT 1)
+      ) latest`,
+    );
+    return (mailbox ? latest.bind(mailbox) : latest).first();
+  }
   const mailbox = addressOf(params.get("mailbox"));
-  if (path === "/threads" && request.method === "GET")
-    return listThreads(db, mailbox, params);
-  if (path === "/threads/latest" && request.method === "GET")
-    return db
-      .prepare(
-        `SELECT json_array(
-          (SELECT coalesce(max(seq),0) FROM messages WHERE mailbox=?1),
-          (SELECT revision FROM outbox WHERE mailbox=?1 ORDER BY updated DESC,seq DESC LIMIT 1),
-          (SELECT revision FROM tasks WHERE mailbox=?1 ORDER BY updated DESC,seq DESC LIMIT 1)
-        ) latest`,
-      )
-      .bind(mailbox)
-      .first();
   const id = path.match(/^\/threads\/([a-f0-9]{64}|[a-f0-9-]{36})$/)?.[1];
   if (!id) throw new Problem(404, "Unknown conversation");
   const key = await db

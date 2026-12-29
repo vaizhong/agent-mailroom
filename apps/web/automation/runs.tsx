@@ -12,6 +12,7 @@ import { Modal } from "../forms";
 import { labels } from "../outbox";
 
 const skipped: Record<SkipReason, string> = {
+  imported: "外部邮箱只读同步",
   automatic: "自动邮件或邮件列表",
   address: "信封或收发地址不一致",
   thread: "非首封来信或缺少有效邮件编号",

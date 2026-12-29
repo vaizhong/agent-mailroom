@@ -25,9 +25,11 @@ export interface MailEntry {
   files: boolean;
 }
 export interface Conversation extends MailEntry, MailFlags {
+  mailbox: string;
   count: number;
   pending: number;
   taskCount: number;
+  ownerName: string | null;
   preview: string;
 }
 export interface ThreadPage {

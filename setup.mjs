@@ -10,6 +10,7 @@ const mode = process.argv[2] ?? "demo";
 const modes = [
   "demo",
   "demo:automation",
+  "demo:unified",
   "dev",
   "deploy",
   "deploy:check",

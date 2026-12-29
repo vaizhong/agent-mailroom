@@ -1,4 +1,5 @@
 import { effective } from "./drafts";
+import { eligibleFor } from "./task-writes";
 import { Problem } from "./auth";
 import type {
   Folder,
@@ -13,23 +14,33 @@ function entries(
   search: boolean,
   agent = false,
   visible = false,
+  combined = false,
 ) {
-  const scope = visible
-    ? " AND conversation IN (SELECT conversation FROM visible)"
-    : "";
+  const scope = (alias: string) => {
+    if (visible)
+      return `(${alias}.mailbox,${alias}.conversation) IN (SELECT mailbox,conversation FROM visible)`;
+    return combined ? "1" : alias + ".mailbox=?2";
+  };
   const match = (fields: string[]) =>
     search
       ? fields.map((f) => "instr(lower(" + f + "),lower(?3))>0").join(" OR ")
       : "1";
-  return `SELECT m.id,m.conversation,m.received at,m.sender peer,m.subject,'received' state,m.seq incoming,
+  return `SELECT m.id,m.mailbox,m.conversation,m.received at,m.sender peer,m.subject,'received' state,m.seq incoming,
  EXISTS(SELECT 1 FROM tasks t WHERE t.message=m.id) task,
  EXISTS(SELECT 1 FROM attachments f WHERE f.message=m.id) files,
- (${match(["m.sender", "m.subject", "m.plain"])}) matched
- FROM messages m WHERE m.mailbox=?2 ${scope} ${detail ? "AND m.conversation=?3" : ""}
+ (${match([
+   "m.sender",
+   "m.subject",
+   "m.plain",
+   "m.mailbox",
+   `(SELECT a.name FROM tasks t JOIN agents a ON a.id=t.owner WHERE t.message=m.id
+      AND t.completed IS NULL AND t.owner IN (${eligibleFor("m.mailbox")}))`,
+ ])}) matched
+ FROM messages m WHERE ${scope("m")} ${detail ? "AND m.conversation=?3" : ""}
  UNION ALL
- SELECT o.id,o.conversation,o.updated,o.recipient,o.subject,${effective},0,0,0,
- (${match(["o.recipient", "o.subject", "o.body", "coalesce(a.name,o.automation)"])})
- FROM outbox o LEFT JOIN agents a ON a.id=o.agent WHERE o.mailbox=?2 ${scope} ${agent ? "AND o.agent=?6 AND o.state IN ('sent','simulated')" : ""} ${detail ? "AND o.conversation=?3" : ""}`;
+ SELECT o.id,o.mailbox,o.conversation,o.updated,o.recipient,o.subject,${effective},0,0,0,
+ (${match(["o.recipient", "o.subject", "o.body", "o.mailbox", "coalesce(a.name,o.automation)"])})
+ FROM outbox o LEFT JOIN agents a ON a.id=o.agent WHERE ${scope("o")} ${agent ? "AND o.agent=?6 AND o.state IN ('sent','simulated')" : ""} ${detail ? "AND o.conversation=?3" : ""}`;
 }
 const filters: Record<Folder, string> = {
   inbox: "through>0 AND NOT archivedFlag",
@@ -70,7 +81,7 @@ function entry(r: MailEntry): MailEntry {
 }
 export async function listThreads(
   db: D1Database,
-  mailbox: string,
+  mailbox: string | null,
   params: URLSearchParams,
 ): Promise<ThreadPage> {
   const folder = (params.get("folder") ?? "inbox") as Folder;
@@ -92,40 +103,47 @@ export async function listThreads(
   // Limit mailbox scans before computing per-conversation counts and preview data.
   const visible = fast
     ? `visible AS MATERIALIZED (
-   SELECT m.conversation FROM messages m
+   SELECT m.mailbox,m.conversation FROM messages m
    LEFT JOIN mail_flags f ON f.mailbox=m.mailbox AND f.conversation=m.conversation
-   WHERE m.mailbox=?2 AND (m.received,m.id)<(?5,?6)
-   AND m.id=(SELECT last.id FROM messages last WHERE last.mailbox=?2 AND last.conversation=m.conversation
+   WHERE ${mailbox ? "m.mailbox=?2 AND" : ""} (m.received,m.id)<(?5,?6)
+   AND m.id=(SELECT last.id FROM messages last WHERE last.mailbox=m.mailbox AND last.conversation=m.conversation
      ORDER BY last.received DESC,last.id DESC LIMIT 1)
-   AND coalesce(f.archived,0) ${folder === "archive" ? ">=" : "<"} (SELECT max(seq) FROM messages WHERE mailbox=?2 AND conversation=m.conversation)
-   ${folder === "unread" ? "AND coalesce(f.seen,0)<(SELECT max(seq) FROM messages WHERE mailbox=?2 AND conversation=m.conversation)" : ""}
+   AND coalesce(f.archived,0) ${folder === "archive" ? ">=" : "<"} (SELECT max(seq) FROM messages WHERE mailbox=m.mailbox AND conversation=m.conversation)
+   ${folder === "unread" ? "AND coalesce(f.seen,0)<(SELECT max(seq) FROM messages WHERE mailbox=m.mailbox AND conversation=m.conversation)" : ""}
    ORDER BY m.received DESC,m.id DESC LIMIT 26
  ),`
     : "";
-  const sql = `WITH ${visible} mail AS (${entries(false, !!q, false, fast)}),
+  const sql = `WITH ${visible} mail AS (${entries(false, !!q, false, fast, !mailbox)}),
  ranked AS (SELECT *,
- row_number() OVER (PARTITION BY conversation ORDER BY matched DESC,(${preferred}) DESC,at DESC,id DESC) pos,
+ row_number() OVER (PARTITION BY mailbox,conversation ORDER BY matched DESC,(${preferred}) DESC,at DESC,id DESC) pos,
  count(*) OVER w total,max(incoming) OVER w through,sum(task) OVER w taskCount,
  sum(state='pending') OVER w pending, sum(state IN ('sent','simulated')) OVER w sent
- FROM mail WINDOW w AS (PARTITION BY conversation)),
+ FROM mail WINDOW w AS (PARTITION BY mailbox,conversation)),
  flagged AS (SELECT r.*,coalesce(f.starred,0) starredFlag,coalesce(f.seen,0)<r.through unreadFlag,
  (coalesce(f.archived,0)>0 AND f.archived>=r.through) archivedFlag
- FROM ranked r LEFT JOIN mail_flags f ON f.mailbox=?2 AND f.conversation=r.conversation
+ FROM ranked r LEFT JOIN mail_flags f ON f.mailbox=r.mailbox AND f.conversation=r.conversation
  WHERE r.pos=1 AND matched AND (?4='' OR EXISTS(
- SELECT 1 FROM mail_labels l WHERE l.mailbox=?2 AND l.conversation=r.conversation AND l.label=?4)))
- SELECT id,subject,peer,at,state,task,files,total,pending,taskCount,through,starredFlag,unreadFlag,archivedFlag,
- (SELECT json_group_array(label) FROM mail_labels l WHERE l.mailbox=?2 AND l.conversation=flagged.conversation) tags,
+ SELECT 1 FROM mail_labels l WHERE l.mailbox=r.mailbox AND l.conversation=r.conversation AND l.label=?4)))
+ SELECT id,mailbox,subject,peer,at,state,task,files,total,pending,taskCount,through,starredFlag,unreadFlag,archivedFlag,
+ CASE WHEN taskCount>0 THEN (
+   SELECT a.name FROM messages m JOIN tasks t ON t.message=m.id JOIN agents a ON a.id=t.owner
+   WHERE m.mailbox=flagged.mailbox AND m.conversation=flagged.conversation
+     AND t.completed IS NULL AND t.owner IN (${eligibleFor("flagged.mailbox")})
+   ORDER BY t.updated DESC,t.seq DESC LIMIT 1) END ownerName,
+ (SELECT json_group_array(label) FROM mail_labels l WHERE l.mailbox=flagged.mailbox AND l.conversation=flagged.conversation) tags,
  CASE WHEN incoming>0 THEN (SELECT substr(plain,1,100) FROM messages WHERE id=flagged.id)
  ELSE (SELECT substr(body,1,100) FROM outbox WHERE id=flagged.id) END preview
  FROM flagged WHERE (${filters[folder]}) AND (at,id)<(?5,?6)
  ORDER BY at DESC,id DESC LIMIT 26`;
   const [rows, tags] = await db.batch([
     db.prepare(sql).bind(Date.now(), mailbox, q, label, ...cursor(params)),
-    db
-      .prepare(
-        "SELECT DISTINCT label FROM mail_labels WHERE mailbox=? ORDER BY label",
-      )
-      .bind(mailbox),
+    mailbox
+      ? db
+          .prepare(
+            "SELECT DISTINCT label FROM mail_labels WHERE mailbox=? ORDER BY label",
+          )
+          .bind(mailbox)
+      : db.prepare("SELECT DISTINCT label FROM mail_labels ORDER BY label"),
   ]);
   const items = rows.results.map((row) => {
     const r = row as unknown as Conversation & {
@@ -137,8 +155,10 @@ export async function listThreads(
     };
     return {
       ...entry(r),
+      mailbox: r.mailbox,
       count: r.total,
       taskCount: r.taskCount,
+      ownerName: r.ownerName,
       pending: r.pending,
       through: r.through,
       preview: r.preview,

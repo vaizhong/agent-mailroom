@@ -1,4 +1,5 @@
 import { Review } from "./outbox";
+import { taskAgents } from "./agent-access";
 import { MailboxPicker } from "./mailbox-picker";
 import "./tasks.css";
 import type { MailTarget } from "../../packages/core/threads";
@@ -34,6 +35,7 @@ const actions: Record<string, string> = {
   create: "加入任务",
   classify: "自动分类",
   automate: "按规则创建",
+  route: "按邮箱分派",
   handoff: "转交给",
   remind: "定时跟进，已加星",
   assign: "分派给",
@@ -95,13 +97,8 @@ export function TaskDialog({
       />
     );
   const current = detail.task;
-  const options = agents.filter(
-    (a) =>
-      a.tasks &&
-      !a.revoked &&
-      a.expires > Date.now() &&
-      a.mailboxes.includes(mailbox) &&
-      a.id !== current.owner,
+  const options = taskAgents(agents, mailbox).filter(
+    (a) => a.id !== current.owner,
   );
   async function decide(action: string) {
     wait(true);
@@ -269,8 +266,9 @@ export function TaskDialog({
                       ? "系统"
                       : event.actor}{" "}
                   · {actions[event.action]}{" "}
-                  {["assign", "automate", "handoff"].includes(event.action) &&
-                    event.owner}
+                  {["assign", "automate", "handoff", "route"].includes(
+                    event.action,
+                  ) && event.owner}
                   {event.note && <p>{event.note}</p>}
                 </div>
               ))}

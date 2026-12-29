@@ -1,3 +1,4 @@
+import { unified } from "../../packages/core/sources";
 import { useState } from "react";
 import { Check, ChevronsUpDown, Inbox, Search } from "lucide-react";
 import { Modal } from "./forms";
@@ -14,17 +15,31 @@ export function matchingBoxes(boxes: Mailbox[], query: string) {
 
 export function MailboxPicker({
   boxes,
+  combine = false,
   value,
   select,
 }: {
   boxes: Mailbox[];
+  combine?: boolean;
   value: string;
   select: (address: string) => void;
 }) {
   const [open, show] = useState(false);
   const [query, search] = useState("");
   const [cursor, point] = useState(0);
+  const caption = value === unified ? "统一收件箱" : value;
   const results = matchingBoxes(boxes, query);
+  if (
+    combine &&
+    boxes.length > 1 &&
+    (!query.trim() || "统一收件箱".includes(query.trim()))
+  )
+    results.unshift({
+      address: unified,
+      label: "统一收件箱",
+      count: boxes.reduce((n, b) => n + b.count, 0),
+      latest: null,
+    });
   function choose(address: string) {
     show(false);
     if (address !== value) select(address);
@@ -33,8 +48,8 @@ export function MailboxPicker({
     <>
       <button
         className="box-switch"
-        title={"切换邮箱 · " + value}
-        aria-label={"切换邮箱 " + value}
+        title={"切换邮箱 · " + caption}
+        aria-label={"切换邮箱 " + caption}
         aria-haspopup="dialog"
         onClick={() => {
           search("");
@@ -43,7 +58,7 @@ export function MailboxPicker({
         }}
       >
         <Inbox />
-        <b>{value}</b>
+        <b>{caption}</b>
         <ChevronsUpDown />
       </button>
       {open && (
@@ -95,9 +110,13 @@ export function MailboxPicker({
                 aria-current={b.address === value ? "true" : undefined}
               >
                 <span>
-                  <b>{b.address}</b>
+                  <b>{b.address === unified ? b.label : b.address}</b>
                   <small>
-                    {b.label === b.address ? "" : b.label + " · "}
+                    {b.address === unified
+                      ? boxes.length + " 个邮箱 · "
+                      : b.label === b.address
+                        ? ""
+                        : b.label + " · "}
                     {b.count} 封来信
                   </small>
                 </span>

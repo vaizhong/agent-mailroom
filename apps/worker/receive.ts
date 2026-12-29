@@ -1,12 +1,14 @@
 import { classify } from "./classification";
+import { receipt, type ImportRef } from "./sources/receipts";
 import { enqueue } from "./task-writes";
 import { applyAutomation } from "./automation/receive";
 import { storeFiles } from "./attachments";
 import { parseMail } from "../../packages/core/mail";
 import { digest, addressOf, recipientOf, Problem, type Env } from "./auth";
 
+export const maxMessageBytes = 8 * 1024 * 1024;
+
 export async function acceptMail(env: Env, message: ForwardableEmailMessage) {
-  const db = env.DB;
   let mailbox: string;
   try {
     mailbox = addressOf(message.to);
@@ -14,30 +16,50 @@ export async function acceptMail(env: Env, message: ForwardableEmailMessage) {
     if (!(err instanceof Problem)) throw err;
     return message.setReject("Invalid envelope recipient");
   }
+  if (message.rawSize > maxMessageBytes)
+    return message.setReject("Message exceeds 8 MiB");
+  const raw = new Uint8Array(await new Response(message.raw).arrayBuffer());
+  const result = await storeMail(env, mailbox, raw, message.from, Date.now());
+  if (result.skipped) return message.setReject(result.skipped);
+  return result;
+}
+
+export async function storeMail(
+  env: Env,
+  mailbox: string,
+  raw: Uint8Array<ArrayBuffer>,
+  from: string,
+  received: number,
+  source?: ImportRef,
+) {
+  const db = env.DB;
+  const id = await digest(mailbox + "\n" + (await digest(raw)));
   const policy = await db
     .prepare(
-      `SELECT s.attachments,s.destination,r.rules,a.rules automation,a.revision
+      `SELECT s.attachments,s.destination,r.rules,a.rules automation,a.revision,o.agent owner,
+       EXISTS(SELECT 1 FROM messages WHERE id=?2) duplicate
        FROM mailboxes b LEFT JOIN inbound_settings s ON b.address=s.mailbox
        LEFT JOIN task_rules r ON r.mailbox=b.address AND r.enabled=1
        LEFT JOIN automation_settings a ON a.mailbox=b.address AND a.enabled=1
-       WHERE b.address=?`,
+       LEFT JOIN mailbox_owners o ON o.mailbox=b.address
+       WHERE b.address=?1`,
     )
-    .bind(mailbox)
+    .bind(mailbox, id)
     .first<{
+      duplicate: number;
       attachments: number | null;
       destination: string | null;
+      owner: string | null;
       rules: string | null;
       automation: string | null;
       revision: string | null;
     }>();
-  if (!policy) return message.setReject("Unknown envelope recipient");
-  if (message.rawSize > 8 * 1024 * 1024)
-    return message.setReject("Message exceeds 8 MiB");
-  const raw = new Uint8Array(await new Response(message.raw).arrayBuffer());
-  const id = await digest(mailbox + "\n" + (await digest(raw)));
-  if (await db.prepare("SELECT 1 FROM messages WHERE id=?").bind(id).first())
-    return;
-  const mail = await parseMail(raw, message.from, Boolean(policy.attachments));
+  if (!policy) return { skipped: "Unknown envelope recipient" } as const;
+  if (policy.duplicate) {
+    if (source) await receipt(db, mailbox, source, { id }).run();
+    return { id, webhook: undefined, reply: undefined };
+  }
+  const mail = await parseMail(raw, from, Boolean(policy.attachments));
   const {
     sender,
     subject,
@@ -49,19 +71,21 @@ export async function acceptMail(env: Env, message: ForwardableEmailMessage) {
     threadRefs,
   } = mail;
   if (new TextEncoder().encode(plain + markdown).length > 1500000) {
-    return message.setReject("Message text exceeds storage limit");
+    if (source) await receipt(db, mailbox, source, { skipped: "text" }).run();
+    return { skipped: "Message text exceeds storage limit" } as const;
   }
   const recipient = recipientOf(replyAddress);
-  const received = Date.now();
+  const now = Date.now();
   // Prefer the nearest known ancestor inside this envelope mailbox.
   const ancestors = threadRefs?.split(" ").slice(0, -1) ?? [];
   const batch = [
     db
       .prepare(
         `INSERT INTO messages(id,mailbox,sender,subject,received,plain,markdown,reply_address,internet_id,thread_refs,conversation)
-        VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,coalesce(
+        SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,coalesce(
           (SELECT m.conversation FROM json_each(?11) r JOIN messages m ON m.mailbox=?2 AND m.internet_id=r.value
-            ORDER BY r.key DESC,m.seq LIMIT 1),?12))
+            ORDER BY r.key DESC,m.seq LIMIT 1),?12)
+        WHERE ?13 IS NULL OR EXISTS(SELECT 1 FROM mail_sources WHERE mailbox=?2 AND lease=?13 AND paused=0)
         ON CONFLICT(id) DO NOTHING`,
       )
       .bind(
@@ -77,6 +101,7 @@ export async function acceptMail(env: Env, message: ForwardableEmailMessage) {
         threadRefs,
         JSON.stringify(ancestors),
         ancestors[0] ?? internetId ?? id,
+        source?.lease ?? null,
       ),
   ];
   const run =
@@ -90,17 +115,30 @@ export async function acceptMail(env: Env, message: ForwardableEmailMessage) {
             mailbox,
             id,
             mail,
-            received,
-            from: message.from,
+            received: now,
+            from,
+            imported: !!source,
           },
         )
       : undefined;
-  if (policy.rules && !run?.task) {
-    const category = classify(JSON.parse(policy.rules), { sender, subject });
-    batch.push(...enqueue(db, mailbox, id, category, received, "classify"));
+  if ((policy.rules || policy.owner) && !run?.task) {
+    const category = policy.rules
+      ? classify(JSON.parse(policy.rules), { sender, subject })
+      : "未分类";
+    batch.push(
+      ...enqueue(
+        db,
+        mailbox,
+        id,
+        category,
+        now,
+        policy.owner ? "route" : "classify",
+      ),
+    );
   }
   if (policy.attachments) batch.push(...storeFiles(db, id, attachments));
-  if (policy.destination)
+  if (source) batch.push(receipt(db, mailbox, source, { id }));
+  else if (policy.destination)
     batch.push(
       db
         .prepare(
@@ -110,8 +148,11 @@ export async function acceptMail(env: Env, message: ForwardableEmailMessage) {
     );
   const results = await db.batch(batch);
   return {
+    id,
     webhook:
-      policy.destination && results.at(-1)?.meta.changes ? id : undefined,
+      !source && policy.destination && results.at(-1)?.meta.changes
+        ? id
+        : undefined,
     reply:
       run?.reply && results[run.reply.index].meta.changes
         ? run.reply

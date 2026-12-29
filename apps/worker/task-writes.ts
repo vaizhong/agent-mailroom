@@ -1,7 +1,10 @@
 import { noReview } from "./review-lock";
 
-export const eligible = `SELECT a.id FROM agents a JOIN grants g ON g.agent=a.id
-WHERE a.scope='read' AND a.tasks=1 AND a.revoked IS NULL AND a.expires>?1 AND g.mailbox=?2`;
+export function eligibleFor(mailbox: "?2" | "flagged.mailbox" | "m.mailbox") {
+  return `SELECT a.id FROM agents a JOIN grants g ON g.agent=a.id
+WHERE a.scope='read' AND a.tasks=1 AND a.revoked IS NULL AND a.expires>?1 AND g.mailbox=${mailbox}`;
+}
+export const eligible = eligibleFor("?2");
 
 export function record(
   db: D1Database,
@@ -34,15 +37,20 @@ export function enqueue(
   id: string,
   category: string,
   now: number,
-  source: "admin" | "classify" | { run: string },
+  source: "admin" | "classify" | "route" | { run: string },
 ) {
   const revision = crypto.randomUUID();
   const workflow = typeof source === "object";
+  const owner = workflow
+    ? "CASE WHEN r.assigned=1 THEN r.first_owner END"
+    : source === "route"
+      ? `(SELECT agent FROM mailbox_owners WHERE mailbox=?2 AND agent IN (${eligible}))`
+      : "NULL";
   return [
     db
       .prepare(
         `INSERT INTO tasks(message,mailbox,category,updated,revision,owner)
-      SELECT m.id,m.mailbox,?4,?1,?5,${workflow ? "CASE WHEN r.assigned=1 THEN r.first_owner END" : "NULL"}
+      SELECT m.id,m.mailbox,?4,?1,?5,${owner}
       FROM messages m ${workflow ? "JOIN automation_runs r ON r.message=m.id AND r.id=?6" : ""}
       WHERE m.id=?3 AND m.mailbox=?2
       ${source === "admin" ? "AND " + noReview("?3", "?1") : ""}
@@ -61,7 +69,7 @@ export function enqueue(
       id,
       revision,
       source === "admin" ? "admin" : "system",
-      source === "admin" ? "create" : workflow ? "automate" : "classify",
+      source === "admin" ? "create" : workflow ? "automate" : source,
       "",
     ),
   ];

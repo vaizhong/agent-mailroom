@@ -8,12 +8,15 @@ import { localRuntime, deliver } from "./runtime.mjs";
 
 const demo = process.argv.includes("--demo");
 const preview = demo && process.argv.includes("--preview");
-const automationDemo = demo && process.argv.includes("--automation");
+const unifiedDemo = demo && process.argv.includes("--unified");
+const automationDemo =
+  unifiedDemo || (demo && process.argv.includes("--automation"));
 const mailboxDemo =
   automationDemo || (demo && process.argv.includes("--mailbox"));
 const collaboration =
   mailboxDemo || (demo && process.argv.includes("--collaboration"));
 function profile() {
+  if (unifiedDemo) return { directory: "preview-v24", port: 8804 };
   if (automationDemo) return { directory: "preview-v23", port: 8803 };
   if (mailboxDemo) return { directory: "preview-v22", port: 8802 };
   if (collaboration) return { directory: "preview-v21", port: 8801 };
@@ -21,6 +24,7 @@ function profile() {
   return { directory: demo ? "demo" : "local", port: 8797 };
 }
 const local = profile();
+const port = Number(process.env.PORT || local.port);
 const storage = resolve(".mailroom", local.directory);
 await mkdir(storage, { recursive: true, mode: 0o700 });
 const secret = storage + "/admin-token";
@@ -34,6 +38,20 @@ const { mf, origin, db, token } = await localRuntime({
   persist: storage + "/data",
   ...(!demo
     ? {
+        sourceBindings: {
+          CONSOLE_ORIGIN: "http://127.0.0.1:" + port,
+          ...Object.fromEntries(
+            [
+              "MAILROOM_SOURCE_KEY",
+              "GOOGLE_CLIENT_ID",
+              "GOOGLE_CLIENT_SECRET",
+              "MICROSOFT_CLIENT_ID",
+              "MICROSOFT_CLIENT_SECRET",
+            ]
+              .filter((k) => process.env[k])
+              .map((k) => [k, process.env[k]]),
+          ),
+        },
         webhookUrl: process.env.WEBHOOK_URL,
         webhookSecret: process.env.WEBHOOK_SECRET,
       }
@@ -116,6 +134,10 @@ if (demo) {
       if (automationDemo || freshDemo) {
         const { seedAutomation } = await import("./demo-automation.mjs");
         await seedAutomation({ origin, token }, sample);
+        if (unifiedDemo && created) {
+          const { seedUnified } = await import("./demo-unified.mjs");
+          await seedUnified({ origin, token }, sample);
+        }
       }
     }
   }
@@ -125,6 +147,8 @@ for (const [path, file, type] of [
   ["/", "index.html", "text/html"],
   ["/app.js", "app.js", "text/javascript"],
   ["/app.css", "app.css", "text/css"],
+  ["/oauth", "oauth.html", "text/html"],
+  ["/oauth.js", "oauth.js", "text/javascript"],
 ]) {
   assets.set(path, { type, content: await readFile("dist/web/" + file) });
 }
@@ -138,11 +162,10 @@ const headers = Object.fromEntries(
       return [line.slice(0, i).trim(), line.slice(i + 1).trim()];
     }),
 );
-const port = Number(process.env.PORT || local.port);
 const host = process.env.MAILROOM_CONTAINER === "1" ? "0.0.0.0" : "127.0.0.1";
 const app = createServer(async (req, res) => {
   try {
-    const page = assets.get(req.url);
+    const page = assets.get(req.url.split("?")[0]);
     if (page) {
       res.writeHead(200, {
         ...headers,
