@@ -7,8 +7,15 @@ const [major, minor] = process.versions.node.split(".").map(Number);
 if (major < 22 || (major === 22 && minor < 18))
   throw new Error("Install Node.js 22.18+ and npm first");
 const mode = process.argv[2] ?? "demo";
-if (!["demo", "dev", "deploy", "deploy:check", "connect"].includes(mode))
-  throw new Error("Use demo, dev, deploy, deploy:check or connect");
+const modes = [
+  "demo",
+  "demo:automation",
+  "dev",
+  "deploy",
+  "deploy:check",
+  "connect",
+];
+if (!modes.includes(mode)) throw new Error("Use one of " + modes.join(", "));
 // Do not reinstall a running local demo's native dependencies when connecting.
 const installed = statSync("node_modules/.package-lock.json", {
   throwIfNoEntry: false,

@@ -8,7 +8,7 @@ import {
   submit,
   retryWindow,
 } from "./drafts";
-import { transmit } from "./resend";
+import { finishDelivery } from "./delivery";
 
 export async function outbox(
   env: Env,
@@ -100,27 +100,6 @@ export async function outbox(
   ]);
   if (!changed.meta.changes)
     throw new Problem(409, "Already handled or permission changed");
-  if (sending) {
-    const result = await transmit(env, row);
-    const end = Date.now(),
-      done = crypto.randomUUID();
-    const update = db
-      .prepare(
-        "UPDATE outbox SET state=?,updated=?,provider_id=?,reason=?,revision=? WHERE id=? AND revision=? AND state='sending'",
-      )
-      .bind(
-        result.state,
-        end,
-        result.providerId ?? null,
-        result.reason ?? null,
-        done,
-        id,
-        rev,
-      );
-    await db.batch([
-      update,
-      event(db, actor, "outbox." + result.state, id, done, end),
-    ]);
-  }
+  if (sending) await finishDelivery(env, actor, row, rev);
   return present(env, await lookup(env, actor, id));
 }

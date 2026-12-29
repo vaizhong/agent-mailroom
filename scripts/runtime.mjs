@@ -11,6 +11,7 @@ export async function localRuntime({
   outboundService,
   demo = false,
   mockSender,
+  mockAutoReply = false,
   token = randomBytes(32).toString("hex"),
 } = {}) {
   const mf = new Miniflare({
@@ -26,6 +27,9 @@ export async function localRuntime({
       ...(demo ? { MAILROOM_DEMO: "1" } : {}),
       ...(outboundService && mockSender
         ? { RESEND_API_KEY: "synthetic-test-only", OUTBOUND_FROM: mockSender }
+        : {}),
+      ...(mockAutoReply && outboundService && mockSender
+        ? { AUTO_REPLY_FROM: mockSender }
         : {}),
       ...(webhookUrl && webhookSecret
         ? { WEBHOOK_URL: webhookUrl, WEBHOOK_SECRET: webhookSecret }

@@ -1,6 +1,7 @@
 import type { Outbound } from "./outbox";
 export type * from "./outbox";
 export type * from "./tasks";
+export type * from "./automation";
 export interface Mailbox {
   address: string;
   label: string;

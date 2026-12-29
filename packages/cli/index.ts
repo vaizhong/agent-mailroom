@@ -1,10 +1,11 @@
 import { readFile, writeFile } from "node:fs/promises";
+import type { TaskQuery } from "../core/tasks";
 import { Mailroom } from "../sdk/index";
 
 const [command, mailbox, value, part, path] = process.argv.slice(2);
 async function run() {
   if (!command || command === "--help")
-    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | thread <mailbox> <id> | read <mailbox> <id> | download <mailbox> <id> <part> <path> | compose <file.json> | reply <file.json> | tasks <mailbox> | task <mailbox> <id> | claim|release|complete <mailbox> <id> <revision> [note] | outbox | draft <id> | cancel <id> <revision>";
+    return "mailroom  boxes | list <mailbox> | search <mailbox> <text> | thread <mailbox> <id> | read <mailbox> <id> | download <mailbox> <id> <part> <path> | compose <file.json> | reply <file.json> | tasks <mailbox> [mine|open|working|reminded|done|all] | task <mailbox> <id> | claim|release|complete <mailbox> <id> <revision> [note] | outbox | draft <id> | cancel <id> <revision>";
   const api = new Mailroom(
     process.env.MAILROOM_URL ?? "",
     process.env.MAILROOM_KEY ?? "",
@@ -13,7 +14,14 @@ async function run() {
     const input = JSON.parse(await readFile(mailbox, "utf8"));
     return api[command](input);
   }
-  if (command === "tasks" && mailbox) return api.tasks({ mailbox });
+  if (command === "tasks" && mailbox) {
+    if (
+      value &&
+      !["mine", "open", "working", "done", "reminded", "all"].includes(value)
+    )
+      throw new Error("Unknown task view");
+    return api.tasks({ mailbox, view: value as TaskQuery["view"] });
+  }
   if (command === "task" && mailbox && value) return api.task(mailbox, value);
   if (
     (command === "claim" || command === "release" || command === "complete") &&

@@ -1,4 +1,8 @@
 import type {
+  AutomationConfig,
+  AutomationSettings,
+  AutomationMode,
+  RunPage,
   Task,
   TaskEvent,
   TaskChange,
@@ -157,6 +161,42 @@ export abstract class MailroomClient {
   }
   mailboxes(signal?: AbortSignal) {
     return this.request<Mailbox[]>("mailboxes", {}, signal);
+  }
+  automation(mailbox: string, signal?: AbortSignal) {
+    return this.request<AutomationSettings>(
+      "admin/automation",
+      { mailbox },
+      signal,
+    );
+  }
+  configureAutomation(
+    mailbox: string,
+    { enabled, rules, revision }: AutomationConfig,
+    confirmMode?: Exclude<AutomationMode, "disabled">,
+  ) {
+    return this.send<AutomationSettings>(
+      "admin/automation",
+      { mailbox },
+      undefined,
+      {
+        method: "POST",
+        body: JSON.stringify({ enabled, rules, revision, confirmMode }),
+      },
+    );
+  }
+  automationRuns(
+    params: { mailbox: string; view?: "waiting" | "all"; before?: number },
+    signal?: AbortSignal,
+  ) {
+    return this.request<RunPage>("admin/automation/runs", params, signal);
+  }
+  cancelTransition(mailbox: string, id: string) {
+    return this.send<{ cancelled: boolean }>(
+      "admin/automation/runs/" + encodeURIComponent(id) + "/cancel",
+      { mailbox },
+      undefined,
+      { method: "POST", body: "{}" },
+    );
   }
   list(params: Query, signal?: AbortSignal) {
     return this.request<Page>("messages", params, signal);

@@ -28,8 +28,8 @@ function entries(
  FROM messages m WHERE m.mailbox=?2 ${scope} ${detail ? "AND m.conversation=?3" : ""}
  UNION ALL
  SELECT o.id,o.conversation,o.updated,o.recipient,o.subject,${effective},0,0,0,
- (${match(["o.recipient", "o.subject", "o.body", "a.name"])})
- FROM outbox o JOIN agents a ON a.id=o.agent WHERE o.mailbox=?2 ${scope} ${agent ? "AND o.agent=?6 AND o.state IN ('sent','simulated')" : ""} ${detail ? "AND o.conversation=?3" : ""}`;
+ (${match(["o.recipient", "o.subject", "o.body", "coalesce(a.name,o.automation)"])})
+ FROM outbox o LEFT JOIN agents a ON a.id=o.agent WHERE o.mailbox=?2 ${scope} ${agent ? "AND o.agent=?6 AND o.state IN ('sent','simulated')" : ""} ${detail ? "AND o.conversation=?3" : ""}`;
 }
 const filters: Record<Folder, string> = {
   inbox: "through>0 AND NOT archivedFlag",

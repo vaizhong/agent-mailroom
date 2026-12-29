@@ -1,6 +1,6 @@
 {
   "name": "agent-mailroom",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "A self-hosted, mailbox-scoped inbox for AI agents.",
   "license": "Apache-2.0",
   "private": true,
@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "node scripts/start.mjs",
     "demo": "node scripts/start.mjs --demo",
+    "demo:automation": "node scripts/start.mjs --demo --automation",
     "deploy": "node scripts/deploy.mjs",
     "deploy:isolated": "node scripts/deploy.mjs --isolated",
     "deploy:check": "node scripts/deploy.mjs --dry-run",

@@ -94,7 +94,10 @@ export function Outgoing({ api, id }: Pick<Source, "api" | "id">) {
   return draft ? (
     <>
       <small>
-        {draft.name} 拟稿 · {draft.mailbox} → {draft.to}
+        {draft.automation
+          ? "自动回复 · " + draft.automation
+          : draft.name + " 拟稿"}{" "}
+        · {draft.mailbox} → {draft.to}
       </small>
       <div dir="auto" className="body">
         {draft.text}

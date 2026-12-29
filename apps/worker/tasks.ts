@@ -2,12 +2,11 @@ import { addressOf, input, audit, Problem, type Actor } from "./auth";
 import { label, rules } from "./classification";
 import type { Task, TaskPage, TaskEvent } from "../../packages/core/tasks";
 import { effective } from "./drafts";
+import { record, eligible, enqueue } from "./task-writes";
 import { noReview } from "./review-lock";
 
 // Retain the attribution of completed work. An expired owner's unfinished tasks
 // become available immediately, without a cron job or a write on every read.
-const eligible = `SELECT a.id FROM agents a JOIN grants g ON g.agent=a.id
-WHERE a.tasks=1 AND a.revoked IS NULL AND a.expires>?1 AND g.mailbox=?2`;
 const available = `(t.owner IS NULL OR t.owner NOT IN (${eligible}))`;
 const queue = `WITH queue AS (
   SELECT t.seq,t.message id,t.mailbox,t.category,t.updated,t.revision,
@@ -15,8 +14,11 @@ const queue = `WITH queue AS (
   t.owner AS assigned FROM tasks t WHERE t.mailbox=?2
 ) SELECT q.seq,q.id,q.mailbox,q.category,q.updated,q.revision,q.state,
   a.id owner,a.name ownerName,m.subject,m.sender,m.received,
+  r.flow,CASE WHEN r.flow='waiting' THEN r.due END due,
+  CASE WHEN r.flow='waiting' THEN next.name END nextOwner,
   coalesce((SELECT note FROM task_events WHERE message=q.id AND note<>'' ORDER BY seq DESC LIMIT 1),'') note
-  FROM queue q JOIN messages m ON m.id=q.id LEFT JOIN agents a ON a.id=q.assigned AND q.state!='open'`;
+  FROM queue q JOIN messages m ON m.id=q.id LEFT JOIN agents a ON a.id=q.assigned AND q.state!='open'
+  LEFT JOIN automation_runs r ON r.message=q.id LEFT JOIN agents next ON next.id=r.next_owner`;
 
 async function list(
   db: D1Database,
@@ -32,6 +34,8 @@ async function list(
   if (view === "mine" && actor.scope !== "admin") {
     where.push("q.state='working' AND q.assigned=?");
     values.push(actor.id);
+  } else if (view === "reminded") {
+    where.push("r.flow='reminded' AND q.state!='done'");
   } else if (view === "open" || view === "working" || view === "done") {
     where.push("q.state=?");
     values.push(view);
@@ -58,60 +62,6 @@ async function list(
   };
 }
 
-function record(
-  db: D1Database,
-  id: string,
-  revision: string,
-  actor: string,
-  action: string,
-  note: string,
-) {
-  // A fresh revision ties both records to the winning mutation in the same D1 batch.
-  return [
-    db
-      .prepare(
-        `INSERT INTO task_events(message,actor,action,owner,note,at)
-      SELECT message,?,?,owner,?,updated FROM tasks WHERE message=? AND revision=?`,
-      )
-      .bind(actor, action, note, id, revision),
-    db
-      .prepare(
-        `INSERT INTO audit(actor,action,mailbox,target,at)
-      SELECT ?,?,mailbox,message,updated FROM tasks WHERE message=? AND revision=?`,
-      )
-      .bind(actor, "task." + action, id, revision),
-  ];
-}
-
-export function enqueue(
-  db: D1Database,
-  mailbox: string,
-  id: string,
-  category: string,
-  now: number,
-  automatic: boolean,
-) {
-  const revision = crypto.randomUUID();
-  return [
-    db
-      .prepare(
-        `INSERT INTO tasks(message,mailbox,category,updated,revision)
-      SELECT id,mailbox,?4,?1,?5 FROM messages WHERE id=?3 AND mailbox=?2
-      ${automatic ? "" : "AND " + noReview("?3", "?1")}
-      ON CONFLICT(message) DO NOTHING`,
-      )
-      .bind(now, mailbox, id, category, revision),
-    ...record(
-      db,
-      id,
-      revision,
-      automatic ? "system" : "admin",
-      automatic ? "classify" : "create",
-      "",
-    ),
-  ];
-}
-
 async function change(
   db: D1Database,
   actor: Actor,
@@ -135,7 +85,7 @@ async function change(
   const now = Date.now();
   if (action === "create") {
     const [created] = await db.batch(
-      enqueue(db, mailbox, id, label(data.category), now, false),
+      enqueue(db, mailbox, id, label(data.category), now, "admin"),
     );
     if (!created.meta.changes)
       throw new Problem(
@@ -161,15 +111,37 @@ async function change(
       action === "claim" ? available : "t.owner=?6",
     );
   }
+  const handoff =
+    !admin && action === "complete"
+      ? await db
+          .prepare(
+            `SELECT next_owner FROM automation_runs WHERE mailbox=? AND message=? AND flow='waiting'
+     AND due IS NULL AND next_owner!=?`,
+          )
+          .bind(mailbox, id, actor.id)
+          .first<string>("next_owner")
+      : null;
   let owner = "NULL";
-  if (action === "assign") {
+  if (handoff) {
+    args.push(handoff);
+    where.push(
+      `?7 IN (${eligible})`,
+      `EXISTS(SELECT 1 FROM automation_runs
+      WHERE message=?3 AND next_owner=?7 AND flow='waiting' AND due IS NULL)`,
+    );
+    owner = "?7";
+  } else if (action === "assign") {
     if (typeof data.owner !== "string")
       throw new Problem(400, "Select an agent");
     args.push(data.owner);
     where.push(`?6 IN (${eligible})`, "t.owner IS NOT ?6");
     owner = "?6";
-  } else if (action === "claim") owner = "?6";
-  else if (action === "complete")
+  } else if (action === "claim") {
+    // A reserved second agent cannot take the first step of a two-agent handoff.
+    where.push(`NOT EXISTS(SELECT 1 FROM automation_runs
+      WHERE message=?3 AND flow='waiting' AND due IS NULL AND next_owner=?6)`);
+    owner = "?6";
+  } else if (action === "complete")
     owner = admin
       ? `CASE WHEN ${available} THEN NULL ELSE t.owner END`
       : "t.owner";
@@ -177,15 +149,34 @@ async function change(
   const [changed] = await db.batch([
     db
       .prepare(
-        `UPDATE tasks AS t SET owner=${owner},completed=${action === "complete" ? "?1" : "NULL"},updated=?1,revision=?5 WHERE ${where.join(" AND ")}`,
+        `UPDATE tasks AS t SET owner=${owner},completed=${action === "complete" && !handoff ? "?1" : "NULL"},updated=?1,revision=?5 WHERE ${where.join(" AND ")}`,
       )
       .bind(...args),
-    ...record(db, id, next, actor.id, action, note.trim()),
+    ...record(
+      db,
+      id,
+      next,
+      actor.id,
+      handoff ? "handoff" : action,
+      note.trim(),
+    ),
+    ...(action === "claim"
+      ? []
+      : [
+          db
+            .prepare(
+              `UPDATE automation_runs SET flow=?,finished=? WHERE message=? AND flow='waiting'
+        AND EXISTS(SELECT 1 FROM tasks WHERE message=? AND revision=?)`,
+            )
+            .bind(handoff ? "handed_off" : "cancelled", now, id, id, next),
+        ]),
   ]);
   if (!changed.meta.changes)
     throw new Problem(
       409,
-      "Task changed, draft in review or agent unavailable",
+      action === "claim"
+        ? "Task unavailable for claim or agent reserved for the next step"
+        : "Task changed, draft in review or agent unavailable",
     );
 }
 

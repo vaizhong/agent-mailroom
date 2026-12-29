@@ -4,6 +4,7 @@ export interface Env {
   MAILROOM_DEMO?: string;
   RESEND_API_KEY?: string;
   OUTBOUND_FROM?: string;
+  AUTO_REPLY_FROM?: string;
   ADMIN_TOKEN: string;
   WEBHOOK_URL?: string;
   WEBHOOK_SECRET?: string;

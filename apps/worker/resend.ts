@@ -10,12 +10,22 @@ export function senderMode(env: Env, mailbox: string): Draft["mode"] {
     ? "resend"
     : "disabled";
 }
+export function autoReplyMode(env: Env, mailbox: string): Draft["mode"] {
+  const mode = senderMode(env, mailbox);
+  if (mode !== "resend") return mode;
+  return env.AUTO_REPLY_FROM?.split(",").some(
+    (item) => item.trim().toLowerCase() === mailbox,
+  )
+    ? mode
+    : "disabled";
+}
 export type Payload = Pick<
   Draft,
   "mailbox" | "to" | "subject" | "text" | "id"
 > & {
   inReplyTo: string | null;
   threadRefs: string | null;
+  automation?: string | null;
 };
 type Outcome = {
   state: "sent" | "simulated" | "failed" | "unknown";
@@ -24,11 +34,22 @@ type Outcome = {
 };
 
 export async function transmit(env: Env, item: Payload): Promise<Outcome> {
-  const mode = senderMode(env, item.mailbox);
+  const mode = item.automation
+    ? autoReplyMode(env, item.mailbox)
+    : senderMode(env, item.mailbox);
   if (mode === "demo") return { state: "simulated" };
   if (mode !== "resend") throw new Error("Outbound sender is not configured");
   const headers = item.inReplyTo
-    ? { "In-Reply-To": item.inReplyTo, References: item.threadRefs }
+    ? {
+        "In-Reply-To": item.inReplyTo,
+        References: item.threadRefs,
+        ...(item.automation
+          ? {
+              "Auto-Submitted": "auto-replied",
+              "X-Auto-Response-Suppress": "All",
+            }
+          : {}),
+      }
     : undefined;
   try {
     const response = await fetch("https://api.resend.com/emails", {

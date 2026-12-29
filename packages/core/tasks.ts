@@ -1,4 +1,5 @@
 import type { Summary } from "./contracts";
+import type { FlowState } from "./automation";
 export interface TaskRule {
   field: "subject" | "sender";
   contains: string;
@@ -15,6 +16,9 @@ export interface Task extends Summary {
   category: string;
   owner: string | null;
   ownerName: string | null;
+  flow: FlowState | null;
+  due: number | null;
+  nextOwner: string | null;
   state: TaskState;
   updated: number;
   revision: string;
@@ -22,7 +26,7 @@ export interface Task extends Summary {
 }
 export interface TaskQuery {
   mailbox: string;
-  view?: TaskState | "mine" | "all";
+  view?: TaskState | "mine" | "all" | "reminded";
   category?: string;
   before?: number;
 }

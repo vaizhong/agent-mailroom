@@ -2,11 +2,21 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom)
 
-[中文](README.md) · [V2.2.0 release notes](https://github.com/vaizhong/agent-mailroom/releases/tag/v2.2.0) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
+[中文](README.md) · [V2.3 automation](docs/automation.md) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
 
 A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
 
-![V2.2 shared inbox with threaded replies, tasks and approvals](docs/screenshots/mailbox.png)
+## V2.3 · Mailbox automation
+
+Run `node setup.mjs demo:automation`, open the [isolated demo](http://127.0.0.1:8803/) and sign in using `.mailroom/preview-v23/admin-token`. Under **智能自动化**, try the rule preview and inspect the simulated acknowledgement for order 1055.
+
+![Mailbox rules, task assignments and scheduled follow-up](docs/screenshots/automation.png)
+
+The first enabled rule matching all specified conditions can label or star a conversation, create an assigned task and schedule a reminder or handoff. Choose an elapsed delay, the next daily or weekday time at a fixed UTC offset, or handoff on agent completion. Each transition runs at most once per task. The worker does not run an AI model. Each external agent still needs its own task grant.
+
+Automation starts disabled on real mailboxes. Automatic acknowledgements require a separately approved fixed template and one exact contact. The mailbox must appear in both `OUTBOUND_FROM` and `AUTO_REPLY_FROM` with Resend configured. Agent-authored drafts always require human review. [Configuration and API](docs/automation.md)
+
+![Shared inbox with threaded replies, tasks and approvals](docs/screenshots/mailbox.png)
 
 ## V2.2 · Shared inbox, tasks and approval
 
@@ -16,7 +26,7 @@ A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selec
 - Review the recipient, original message and text before approving or returning a draft. Real sending requires Resend and an explicit sender allowlist. Provider acceptance does not prove delivery.
 - On personal devices the HTTPS console can keep you signed in for eight hours. Signing out revokes this session.
 
-**Upgrade**. Back up D1 and preserve the existing Worker, bindings and secrets. Apply migrations 0004 through 0006 in order from V2.0, or 0005 and 0006 from V2.1. Existing agent permissions do not expand. Older messages without reply headers may appear separately. [Mailbox and API guide in Chinese](docs/mailbox.md)
+**Upgrade to V2.3** by backing up D1 and preserving existing bindings and secrets. Rehearse the migration on a copy. Apply 0007 from V2.2, 0005–0007 from V2.1, or 0004–0007 from V2.0. Migration 0007 rebuilds the outbox with its existing data. Existing grants remain unchanged. Only future messages can trigger new rules. [Deployment guide](docs/deployment.md)
 
 ## Incoming mail and notifications
 
@@ -52,4 +62,4 @@ V1.5 adds optional attachment retention and signed Webhooks. Both are off by def
 
 For notifications, configure an HTTPS `WEBHOOK_URL` and an independent `WEBHOOK_SECRET` (at least 32 characters) as Worker secrets. Review the destination and opt in each mailbox. The notification contains the event type, mailbox, message ID and receipt time. Verify the raw payload with `verifyWebhook(body, headers, secret)` from `dist/sdk.mjs` and deduplicate by the signed ID. See [the integration example](docs/inbound.md).
 
-Outbound delivery is disabled by default. The Worker never auto-replies, forwards mail, loads remote images or calls an AI model. Maximum raw size is 8 MiB. Combined extracted bodies are capped at 1,500,000 bytes. Messages and audit events have no automatic expiry. Use dedicated mailboxes, establish a retention policy and treat all mail as untrusted input. Review [security notes](SECURITY.md) before use. Run `npm run typecheck` and `npm test` for local checks.
+Outbound delivery is disabled by default. The Worker never forwards mail, loads remote images or calls an AI model. Maximum raw size is 8 MiB. Combined extracted bodies are capped at 1,500,000 bytes. Messages and audit events have no automatic expiry. Use dedicated mailboxes, establish a retention policy and treat all mail as untrusted input. Review [security notes](SECURITY.md) before use. Run `npm run typecheck`, `npm run build` and `node --test tests/automation*.test.mjs` for focused checks.

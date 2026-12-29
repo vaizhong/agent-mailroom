@@ -146,6 +146,7 @@ export function Outbox({
               <span className="draft-main">
                 <b>{d.subject}</b>
                 <small>
+                  {d.automation && "自动回复 · "}
                   {d.name} · {d.mailbox}
                 </small>
               </span>
@@ -288,7 +289,7 @@ export function Review({
         <div className="review">
           <h3 dir="auto">{draft.subject}</h3>
           <dl>
-            <dt>提交人</dt>
+            <dt>{draft.automation ? "自动回复" : "提交人"}</dt>
             <dd>
               {draft.name} · {stamp(draft.created)}
             </dd>
@@ -330,7 +331,11 @@ export function Review({
             <p className="notice">服务商可能已接收，请先核实发送记录。</p>
           )}
           {["failed", "unknown"].includes(draft.state) && !draft.retryable && (
-            <p>当前无法重试，请核对授权、发信配置和首次批准时间。</p>
+            <p>
+              {draft.automation
+                ? "自动回复不会补发。请先核对服务商记录。"
+                : "当前无法重试，请核对授权、发信配置和首次批准时间。"}
+            </p>
           )}
           {!error && (draft.state === "pending" || draft.retryable) && (
             <>

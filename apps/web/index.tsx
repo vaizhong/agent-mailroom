@@ -23,10 +23,12 @@ import {
   Send,
   ShieldCheck,
   SlidersHorizontal,
+  Workflow,
 } from "lucide-react";
 import { ConsoleApi, describe, stamp } from "./api";
 import { Connect, Modal, NewItem } from "./forms";
 import { TaskCenter } from "./tasks";
+import { AutomationCenter } from "./automation/center";
 import { Outbox } from "./outbox";
 import { Inbound } from "./inbound";
 import { MailboxView } from "./mailbox";
@@ -38,6 +40,7 @@ const pages = {
   tasks: { label: "任务中心", icon: ListChecks },
   agents: { label: "Agent", icon: Bot },
   outbox: { label: "发信审批", icon: Send },
+  automation: { label: "智能自动化", icon: Workflow },
   events: { label: "访问记录", icon: ScrollText },
   connect: { label: "接入指南", icon: CodeXml },
 };
@@ -233,7 +236,13 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     selectThread(undefined);
     change(page);
     if (page === "outbox") refreshQueue((t) => t + 1);
-    if (page === "events" || page === "agents" || page === "tasks") reload();
+    if (
+      page === "events" ||
+      page === "agents" ||
+      page === "tasks" ||
+      page === "automation"
+    )
+      reload();
   }
   const [data, set] = useState<{
     boxes: Mailbox[];
@@ -272,6 +281,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     connect: undefined,
     outbox: undefined,
     tasks: undefined,
+    automation: undefined,
   };
   const create = tab === "agents" && data?.boxes.length ? "agents" : "boxes";
   const dismiss = () => show(undefined);
@@ -289,7 +299,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
     }
   }, [active?.address]);
   const linked = tab !== "boxes" && target;
-  const secondary: Page[] = ["agents", "events", "connect"];
+  const secondary: Page[] = ["automation", "agents", "events", "connect"];
   return (
     <div className={mailView ? "shell mail-shell" : "shell"}>
       <aside inert={!!linked}>
@@ -405,6 +415,17 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                 </div>
               ) : !data ? (
                 !error && "正在连接…"
+              ) : tab === "automation" ? (
+                <AutomationCenter
+                  key={active?.address}
+                  api={api}
+                  agents={data.agents}
+                  boxes={data.boxes}
+                  mailbox={active?.address}
+                  tick={tick}
+                  select={open}
+                  jump={jump}
+                />
               ) : tab === "tasks" ? (
                 <TaskCenter
                   jump={jump}

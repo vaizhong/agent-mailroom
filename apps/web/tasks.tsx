@@ -27,11 +27,15 @@ const views = {
   all: "全部",
   open: "待认领",
   working: "处理中",
+  reminded: "需跟进",
   done: "已完成",
 };
 const actions: Record<string, string> = {
   create: "加入任务",
   classify: "自动分类",
+  automate: "按规则创建",
+  handoff: "转交给",
+  remind: "定时跟进，已加星",
   assign: "分派给",
   claim: "认领",
   release: "交回队列",
@@ -162,6 +166,20 @@ export function TaskDialog({
                 原邮件
               </button>
             </div>
+            {current.flow === "waiting" && (
+              <p className="notice">
+                {current.due
+                  ? stamp(current.due) + " 到期，"
+                  : "当前 Agent 完成本步骤时，"}
+                {current.nextOwner
+                  ? "转交给 " + current.nextOwner
+                  : "为未完成任务加星并标记为需跟进"}
+                。 手动分派、交回或标记完成会取消后续安排。
+              </p>
+            )}
+            {current.flow === "reminded" && current.state !== "done" && (
+              <p className="notice">已到跟进时间，请查看最新进度。</p>
+            )}
             {detail.pending ? (
               <button className="primary" onClick={() => reviewing(true)}>
                 审阅待批回复
@@ -251,7 +269,8 @@ export function TaskDialog({
                       ? "系统"
                       : event.actor}{" "}
                   · {actions[event.action]}{" "}
-                  {event.action === "assign" && event.owner}
+                  {["assign", "automate", "handoff"].includes(event.action) &&
+                    event.owner}
                   {event.note && <p>{event.note}</p>}
                 </div>
               ))}
@@ -279,7 +298,7 @@ export function TaskCenter({
   tick: number;
   jump: (target: MailTarget) => void;
 }) {
-  const [view, filter] = useState<TaskState | "all">("all");
+  const [view, filter] = useState<TaskState | "all" | "reminded">("all");
   const [category, setCategory] = useState("");
   const [modal, open] = useState<Task | "rules">();
   const [page, set] = useState<TaskPage>();
@@ -383,7 +402,11 @@ export function TaskCenter({
                 <b>{t.subject || "无主题"}</b>
                 <small>{t.sender}</small>
               </span>
-              <span className={"task-status " + t.state}>{views[t.state]}</span>
+              <span className={"task-status " + t.state}>
+                {t.flow === "reminded" && t.state !== "done"
+                  ? views.reminded
+                  : views[t.state]}
+              </span>
               <span className="task-owner">{t.ownerName ?? "—"}</span>
               <time>{stamp(t.updated)}</time>
               <ChevronRight />

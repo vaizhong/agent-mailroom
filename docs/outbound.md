@@ -1,5 +1,7 @@
 # V2.0 发信与人工审批
 
+V2.3 保留本页的逐封拟稿审批。独立的[模板回复](automation.md)由管理员预先确认收件人、主题和全文。管理员的发信列表中，系统回复的 `agent` 和 `approved` 为空，`automation` 为规则名。这些记录不允许 Agent 查看或重试。人工拟稿时 `automation` 为空。
+
 ## 本机试用
 
 在独立的项目副本安装依赖（`npm ci`），运行 `node scripts/start.mjs --demo --preview`。打开 [本地控制台](http://127.0.0.1:8800/)，用 `.mailroom/preview-v2/admin-token` 登录。预览使用自己的本地数据库，模拟模式不会请求 Resend。首次启动会生成两封待审邮件，重启保留处理结果。

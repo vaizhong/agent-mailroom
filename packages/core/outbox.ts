@@ -24,7 +24,8 @@ export interface Reply extends Submission {
 export interface DraftSummary {
   seq: number;
   id: string;
-  agent: string;
+  agent: string | null;
+  automation: string | null;
   name: string;
   mailbox: string;
   to: string;

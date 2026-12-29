@@ -5,6 +5,8 @@ import { outbox } from "./outbox";
 import { authorize, type Env, Problem } from "./auth";
 import { dispatch } from "./webhooks";
 import { acceptMail } from "./receive";
+import { finishDelivery } from "./delivery";
+import { runTimers } from "./automation/schedule";
 import { inbox } from "./inbox";
 import { manage } from "./admin";
 
@@ -21,7 +23,7 @@ function json(data: unknown, status = 200) {
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
-    if (url.pathname === "/v1/health") return json({ version: "2.2.0" });
+    if (url.pathname === "/v1/health") return json({ version: "2.3.0" });
     try {
       if (!url.pathname.startsWith("/v1/"))
         throw new Problem(404, "Unknown endpoint");
@@ -56,14 +58,18 @@ export default {
     }
   },
   async scheduled(_event: ScheduledController, env: Env) {
-    await dispatch(env);
+    await Promise.all([dispatch(env), runTimers(env.DB)]);
   },
   async email(
     message: ForwardableEmailMessage,
     env: Env,
     ctx: ExecutionContext,
   ) {
-    const id = await acceptMail(env.DB, message);
-    if (id) ctx.waitUntil(dispatch(env, id));
+    const result = await acceptMail(env, message);
+    if (result?.webhook) ctx.waitUntil(dispatch(env, result.webhook));
+    if (result?.reply) {
+      const { item, revision } = result.reply;
+      ctx.waitUntil(finishDelivery(env, { id: "system" }, item, revision));
+    }
   },
 };

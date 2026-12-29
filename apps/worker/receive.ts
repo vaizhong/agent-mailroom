@@ -1,13 +1,12 @@
 import { classify } from "./classification";
-import { enqueue } from "./tasks";
+import { enqueue } from "./task-writes";
+import { applyAutomation } from "./automation/receive";
 import { storeFiles } from "./attachments";
 import { parseMail } from "../../packages/core/mail";
-import { digest, addressOf, recipientOf, Problem } from "./auth";
+import { digest, addressOf, recipientOf, Problem, type Env } from "./auth";
 
-export async function acceptMail(
-  db: D1Database,
-  message: ForwardableEmailMessage,
-) {
+export async function acceptMail(env: Env, message: ForwardableEmailMessage) {
+  const db = env.DB;
   let mailbox: string;
   try {
     mailbox = addressOf(message.to);
@@ -17,13 +16,19 @@ export async function acceptMail(
   }
   const policy = await db
     .prepare(
-      "SELECT s.attachments,s.destination,r.rules FROM mailboxes b LEFT JOIN inbound_settings s ON b.address=s.mailbox LEFT JOIN task_rules r ON r.mailbox=b.address AND r.enabled=1 WHERE b.address=?",
+      `SELECT s.attachments,s.destination,r.rules,a.rules automation,a.revision
+       FROM mailboxes b LEFT JOIN inbound_settings s ON b.address=s.mailbox
+       LEFT JOIN task_rules r ON r.mailbox=b.address AND r.enabled=1
+       LEFT JOIN automation_settings a ON a.mailbox=b.address AND a.enabled=1
+       WHERE b.address=?`,
     )
     .bind(mailbox)
     .first<{
       attachments: number | null;
       destination: string | null;
       rules: string | null;
+      automation: string | null;
+      revision: string | null;
     }>();
   if (!policy) return message.setReject("Unknown envelope recipient");
   if (message.rawSize > 8 * 1024 * 1024)
@@ -32,6 +37,7 @@ export async function acceptMail(
   const id = await digest(mailbox + "\n" + (await digest(raw)));
   if (await db.prepare("SELECT 1 FROM messages WHERE id=?").bind(id).first())
     return;
+  const mail = await parseMail(raw, message.from, Boolean(policy.attachments));
   const {
     sender,
     subject,
@@ -41,7 +47,7 @@ export async function acceptMail(
     replyAddress,
     internetId,
     threadRefs,
-  } = await parseMail(raw, message.from, Boolean(policy.attachments));
+  } = mail;
   if (new TextEncoder().encode(plain + markdown).length > 1500000) {
     return message.setReject("Message text exceeds storage limit");
   }
@@ -73,9 +79,25 @@ export async function acceptMail(
         ancestors[0] ?? internetId ?? id,
       ),
   ];
-  if (policy.rules) {
+  const run =
+    policy.automation && policy.revision
+      ? applyAutomation(
+          env,
+          batch,
+          JSON.parse(policy.automation),
+          policy.revision,
+          {
+            mailbox,
+            id,
+            mail,
+            received,
+            from: message.from,
+          },
+        )
+      : undefined;
+  if (policy.rules && !run?.task) {
     const category = classify(JSON.parse(policy.rules), { sender, subject });
-    batch.push(...enqueue(db, mailbox, id, category, received, true));
+    batch.push(...enqueue(db, mailbox, id, category, received, "classify"));
   }
   if (policy.attachments) batch.push(...storeFiles(db, id, attachments));
   if (policy.destination)
@@ -87,5 +109,12 @@ export async function acceptMail(
         .bind(id, received, received, mailbox, policy.destination),
     );
   const results = await db.batch(batch);
-  if (policy.destination && results.at(-1)?.meta.changes) return id;
+  return {
+    webhook:
+      policy.destination && results.at(-1)?.meta.changes ? id : undefined,
+    reply:
+      run?.reply && results[run.reply.index].meta.changes
+        ? run.reply
+        : undefined,
+  };
 }

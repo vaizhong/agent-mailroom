@@ -1,5 +1,11 @@
 # 多 Agent 协作
 
+## V2.3 自动分派与定时任务
+
+在[智能自动化](automation.md)配置按条件分派、定时提醒或转派、Agent 完成后交接。新规则创建任务时使用其指定分类。其他来信仍按原自动分类处理。查看 `task_list` 的 `mine` 获取分派给自己的任务，`reminded` 查询需跟进的未完成任务。CLI 支持 `tasks <mailbox> [mine|open|working|reminded|done|all]`。
+
+任务的 `flow` 表示后续处理状态，`due` 是到期时间的 Unix 毫秒值，`nextOwner` 是下一位负责人的名称。若 `flow=waiting`、`due=null` 且有下一位负责人，首位 Agent 的 `task_complete` 将任务交给下一位，保留备注。以返回的状态为准。管理员手动分派或标记完成、交回队列都会取消原安排。
+
 ## 本地体验
 
 运行 `node scripts/start.mjs --demo --collaboration`，打开 [任务中心所在的本地控制台](http://127.0.0.1:8801/)，使用 `.mailroom/preview-v21/admin-token` 登录。首次启动会生成虚构的客服和财务邮件。重启保留本地数据，批准发信仅模拟发送。
@@ -44,10 +50,10 @@ if (first) {
 }
 ```
 
-- `GET /v1/tasks?mailbox=...` 支持 `view=all|open|working|mine|done`、分类精确筛选 `category`。按入队顺序倒序，每页最多 25 条，下一页传 `before=next`。仅 Agent 支持 `mine`。
+- `GET /v1/tasks?mailbox=...` 支持 `view=all|open|working|mine|reminded|done`、分类精确筛选 `category`。按入队顺序倒序，每页最多 25 条，下一页传 `before=next`。仅 Agent 支持 `mine`。
 - `GET /v1/tasks/{id}?mailbox=...` 返回任务和最近 30 条处理记录。
 - `POST /v1/tasks/{id}?mailbox=...` 提交 `action` 和当前 `revision`，可附 500 字以内的 `note`。管理员另可使用 `assign` 加 `owner`、`reopen`，或以 `create` 加 `category` 手工入队。创建时无需版本。
 - `GET /v1/tasks/rules?mailbox=...` 仅管理员可用。用 POST 保存同一结构的 `enabled`、`revision` 和 `rules`。每条规则如 `{"field":"subject","contains":"shipping","category":"物流"}`，字段也可用 `sender`。
 - HTTP 409 时重新读取状态和负责人。待审或发送中的回复会阻止交接与完成。不要重复创建草稿。投递结果不明时先核对服务商记录。详见[审批与重试](outbound.md)。
 
-从 V2.0 升级时先备份目标 D1，按[部署说明](deployment.md)按顺序应用 `0004_collaboration.sql`、`0005_mailbox.sql` 和 `0006_console_sessions.sql` 后再更新 Worker。无需更换 MX、邮件路由和发信配置。
+从 V2.0 升级时先备份目标 D1，按[部署说明](deployment.md)顺序应用 0004 至 0007 后再更新 Worker。无需更换 MX 和邮件路由。

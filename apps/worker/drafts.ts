@@ -7,7 +7,7 @@ import type {
 } from "../../packages/core/outbox";
 import { senderMode, type Payload } from "./resend";
 
-export const active = `a.revoked IS NULL AND a.expires>?1 AND a.outbound!='none'
+export const active = `o.agent IS NOT NULL AND a.revoked IS NULL AND a.expires>?1 AND a.outbound!='none'
  AND (o.parent IS NOT NULL OR a.outbound='compose')
  AND NOT EXISTS(SELECT 1 FROM tasks linked WHERE linked.message=o.parent
    AND (linked.completed IS NOT NULL OR linked.owner IS NOT o.agent))
@@ -16,13 +16,13 @@ export const effective = `CASE
  WHEN o.state='pending' AND NOT (${active}) THEN 'inactive'
  WHEN o.state='sending' AND o.updated<=?1-60000 THEN 'unknown'
  ELSE o.state END`;
-const columns = `o.seq,o.id,o.agent,a.name,o.mailbox,o.recipient AS "to",o.subject,o.parent,
+const columns = `o.seq,o.id,o.agent,o.automation,coalesce(a.name,o.automation) name,o.mailbox,o.recipient AS "to",o.subject,o.parent,
  ${effective} AS state,o.created,o.updated`;
-const tables = " FROM outbox o JOIN agents a ON o.agent=a.id ";
+const tables = " FROM outbox o LEFT JOIN agents a ON o.agent=a.id ";
 export const retryWindow = 23 * 3600 * 1000;
 export function event(
   db: D1Database,
-  actor: Actor,
+  actor: Pick<Actor, "id">,
   action: string,
   id: string,
   revision: string,

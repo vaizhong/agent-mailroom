@@ -1,4 +1,5 @@
 import { settings } from "./settings";
+import { automation } from "./automation/settings";
 import {
   type Env,
   input,
@@ -24,6 +25,8 @@ export async function manage(
 ) {
   if (actor.scope !== "admin") throw new Problem(403, "Admin access required");
   const db = env.DB;
+  if (path === "/admin/automation" || path.startsWith("/admin/automation/"))
+    return automation(env, request, path);
   const route = request.method + " " + path;
   if (route === "GET /admin/inbound")
     return settings(

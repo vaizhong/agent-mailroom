@@ -137,6 +137,7 @@ export async function parseMail(
   const parts = convertHtml(mail.html ?? "");
   const plain = mail.text?.trim() || parts.text;
   return {
+    headers: mail.headers,
     attachments: mail.attachments,
     replyAddress,
     internetId,

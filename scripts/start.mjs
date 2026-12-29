@@ -8,21 +8,20 @@ import { localRuntime, deliver } from "./runtime.mjs";
 
 const demo = process.argv.includes("--demo");
 const preview = demo && process.argv.includes("--preview");
-const mailboxDemo = demo && process.argv.includes("--mailbox");
+const automationDemo = demo && process.argv.includes("--automation");
+const mailboxDemo =
+  automationDemo || (demo && process.argv.includes("--mailbox"));
 const collaboration =
   mailboxDemo || (demo && process.argv.includes("--collaboration"));
-const storage = resolve(
-  ".mailroom",
-  mailboxDemo
-    ? "preview-v22"
-    : collaboration
-      ? "preview-v21"
-      : preview
-        ? "preview-v2"
-        : demo
-          ? "demo"
-          : "local",
-);
+function profile() {
+  if (automationDemo) return { directory: "preview-v23", port: 8803 };
+  if (mailboxDemo) return { directory: "preview-v22", port: 8802 };
+  if (collaboration) return { directory: "preview-v21", port: 8801 };
+  if (preview) return { directory: "preview-v2", port: 8800 };
+  return { directory: demo ? "demo" : "local", port: 8797 };
+}
+const local = profile();
+const storage = resolve(".mailroom", local.directory);
 await mkdir(storage, { recursive: true, mode: 0o700 });
 const secret = storage + "/admin-token";
 if (!existsSync(secret))
@@ -41,15 +40,14 @@ const { mf, origin, db, token } = await localRuntime({
     : {}),
   token: (await readFile(secret, "utf8")).trim(),
 });
-if (!demo && process.env.WEBHOOK_URL && process.env.WEBHOOK_SECRET) {
-  setInterval(
-    () =>
-      fetch(origin + "/cdn-cgi/handler/scheduled").catch(() =>
-        console.error("Local notification retry failed"),
-      ),
-    300000,
-  ).unref();
-}
+setInterval(async () => {
+  try {
+    const response = await fetch(origin + "/cdn-cgi/handler/scheduled");
+    if (!response.ok) console.error("Scheduled work failed", response.status);
+  } catch {
+    console.error("Local scheduler unavailable");
+  }
+}, 300000).unref();
 if (demo) {
   const seed = [
     [
@@ -115,6 +113,10 @@ if (demo) {
     if (mailboxDemo || freshDemo) {
       const { seedMailbox } = await import("./demo-mailbox.mjs");
       await seedMailbox({ origin, token, db }, sample);
+      if (automationDemo || freshDemo) {
+        const { seedAutomation } = await import("./demo-automation.mjs");
+        await seedAutomation({ origin, token }, sample);
+      }
     }
   }
 }
@@ -136,10 +138,7 @@ const headers = Object.fromEntries(
       return [line.slice(0, i).trim(), line.slice(i + 1).trim()];
     }),
 );
-const port = Number(
-  process.env.PORT ||
-    (mailboxDemo ? 8802 : collaboration ? 8801 : preview ? 8800 : 8797),
-);
+const port = Number(process.env.PORT || local.port);
 const host = process.env.MAILROOM_CONTAINER === "1" ? "0.0.0.0" : "127.0.0.1";
 const app = createServer(async (req, res) => {
   try {

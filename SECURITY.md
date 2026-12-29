@@ -14,3 +14,9 @@ Attachment storage and Webhook notifications are separate per-mailbox opt-ins. U
 - The admin bearer token authorizes all approval decisions. Keep it separate from every agent process, profile and MCP host. The API enforces token roles. It cannot prove that a human holds the token. Review each recipient, reply address and full body independently before confirming.
 - Keep the sending domain, Resend key and exact sender allowlist isolated. Approval transmits the envelope, text and threading headers to Resend. Revocation blocks pending decisions but cannot recall accepted messages. D1 retains drafts, rejection reasons and provider IDs.
 - For uncertain results, check the original provider account before any manual retry. Keep the same account during the retry window. Creating another draft creates another provider idempotency key and can duplicate delivery.
+
+## Automation
+
+Only administrators configure rules and approve fixed acknowledgement templates. A production mailbox needs the exact sender address in both `OUTBOUND_FROM` and `AUTO_REPLY_FROM`. Remove it from the latter to disable future automatic transmission while retaining manual approval. Pause the mailbox automation to cancel pending handoffs and reminders. Already claimed sends cannot be recalled.
+
+Treat sender matches as routing hints. Even agreement between the envelope, From and reply address does not authenticate a sender. Only use non-sensitive acknowledgements for explicitly authorized contacts. Each template has a fixed subject and body. No mail content is interpolated. Automatic replies use a per-thread limit and rolling 24-hour mailbox and recipient limits. Unconfirmed results are never retried automatically. See the [configuration and guardrails](docs/automation.md).

@@ -114,6 +114,15 @@ export function Connect({ secret }: { secret?: string }) {
         </p>
       </details>
       <details>
+        <summary>如何自动分派和跟进？</summary>
+        <p>
+          打开「智能自动化」，为一个邮箱设置来信条件、首位负责人和下一步。 Agent
+          用 task_list 的 mine 查看分派给自己的任务，用 reminded
+          查看需跟进的任务。 预设完成交接时，task_complete
+          会将任务转给下一位，请核对返回的负责人。
+        </p>
+      </details>
+      <details>
         <summary>手动配置模板</summary>
         <p>将路径改为本机绝对路径，通过客户端密钥存储注入 Agent 密钥。</p>
         <pre>{config}</pre>
@@ -251,7 +260,7 @@ export function NewItem({
                 />
                 允许认领、交接和完成任务{!canWrite && "（需读取正文）"}
               </label>
-              <p>每封邮件都需管理员审批。最多授权 32 个邮箱。</p>
+              <p>Agent 拟稿仍需逐封审批。最多授权 32 个邮箱。</p>
             </>
           ) : (
             <>
