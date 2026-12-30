@@ -17,25 +17,21 @@ export function clients(env: Env) {
   };
 }
 
-function backoff(response: Response) {
+function retryAt(response: Response) {
   const header = response.headers.get("Retry-After")?.trim();
   if (!header) return;
-  const ms = /^\d+$/.test(header)
-    ? Number(header) * 1000
-    : Date.parse(header) - Date.now();
-  if (
-    Number.isSafeInteger(ms) &&
-    ms >= 0 &&
-    ms <= Number.MAX_SAFE_INTEGER - Date.now()
-  )
-    return ms;
+  const now = Date.now();
+  const deadline = /^\d+$/.test(header)
+    ? now + Number(header) * 1000
+    : Date.parse(header);
+  if (Number.isSafeInteger(deadline) && deadline >= now) return deadline;
 }
 
 function check(response: Response) {
   if (response.status === 429)
-    throw new SyncFailure("throttled", backoff(response));
+    throw new SyncFailure("throttled", retryAt(response));
   if (response.status === 503)
-    throw new SyncFailure("unavailable", backoff(response));
+    throw new SyncFailure("unavailable", retryAt(response));
   if (response.status === 401 || response.status === 403)
     throw new SyncFailure("credentials");
   if (!response.ok) throw new SyncFailure("unavailable");
@@ -88,7 +84,7 @@ export async function exchange(
       body?.error === "temporarily_unavailable" ||
       body?.error === "server_error"
     )
-      throw new SyncFailure("unavailable", backoff(res));
+      throw new SyncFailure("unavailable", retryAt(res));
     throw new SyncFailure("credentials");
   }
   const token = await check(res).json<{
@@ -143,7 +139,7 @@ export async function readApi(
         ].includes(e.reason),
       )
     )
-      throw new SyncFailure("throttled", backoff(res));
+      throw new SyncFailure("throttled", retryAt(res));
   }
   return allowed.includes(res.status) ? res : check(res);
 }

@@ -81,9 +81,8 @@ export async function failConnection(
         : error instanceof Error && error.message.startsWith("D1_")
           ? "storage"
           : "unavailable";
-  const requested =
-    error instanceof SyncFailure ? error.retryAfterMs : undefined;
-  const restricted = requested !== undefined || reason === "throttled";
+  const retryAt = error instanceof SyncFailure ? error.retryAt : undefined;
+  const restricted = retryAt !== undefined || reason === "throttled";
   // An interactive read test must not reset a paused or backlogged import.
   if (check && !restricted && (source.paused || reason !== "credentials")) {
     if (reason === "credentials" && source.provider === "gmail")
@@ -97,10 +96,10 @@ export async function failConnection(
     return reason;
   }
   const backoff = Math.min(30, 2 ** Math.min(source.failures, 5)) * minute;
-  const delay =
-    requested ??
-    (reason === "throttled" ? Math.max(backoff, 15 * minute) : backoff);
-  const due = Date.now() + delay;
+  const due =
+    retryAt ??
+    Date.now() +
+      (reason === "throttled" ? Math.max(backoff, 15 * minute) : backoff);
   await db
     .prepare(
       `UPDATE mail_sources SET error=?1,due=?2,blocked_until=?3,failures=failures+1,

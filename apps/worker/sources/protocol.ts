@@ -38,7 +38,7 @@ export interface Page {
 export class SyncFailure extends Error {
   constructor(
     readonly reason: SyncError,
-    readonly retryAfterMs?: number,
+    readonly retryAt?: number,
   ) {
     super(reason);
   }
