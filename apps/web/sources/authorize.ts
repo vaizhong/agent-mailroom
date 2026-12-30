@@ -1,4 +1,8 @@
 import { type TextKey } from "../i18n";
+import {
+  googleDraftScope,
+  googleReadScope,
+} from "../../../packages/core/google";
 import type { OAuthProvider } from "../../../packages/core/sources";
 
 export class ConsentError extends Error {
@@ -20,6 +24,7 @@ export async function authorize(
   client: string,
   mailbox: string,
   signal: AbortSignal,
+  temporary?: "read" | "draft",
 ) {
   const popup = window.open(
     "about:blank",
@@ -51,14 +56,21 @@ export async function authorize(
       redirect_uri: location.origin + "/oauth",
       response_type: "code",
       scope: gmail
-        ? "https://www.googleapis.com/auth/gmail.readonly"
+        ? temporary
+          ? [
+              "openid",
+              "email",
+              googleReadScope,
+              ...(temporary === "draft" ? [googleDraftScope] : []),
+            ].join(" ")
+          : googleReadScope
         : "offline_access User.Read Mail.Read",
       login_hint: mailbox,
       state,
       code_challenge: challenge,
       code_challenge_method: "S256",
       ...(gmail
-        ? { access_type: "offline", prompt: "consent" }
+        ? { access_type: temporary ? "online" : "offline", prompt: "consent" }
         : { response_mode: "query" }),
     }).toString();
     signal.throwIfAborted();

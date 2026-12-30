@@ -6,7 +6,7 @@ import type {
 } from "../../../packages/core/sources";
 import { accessToken, failConnection, release } from "./connection";
 import { withImap } from "./imap";
-import { inspectInbox } from "./oauth";
+import { inspectInbox, googleClient } from "./oauth";
 import { SyncFailure, type Connection } from "./protocol";
 import { configured, keyStatus, unseal } from "./vault";
 
@@ -49,6 +49,7 @@ export async function diagnostics(
   };
   return {
     demo: env.MAILROOM_DEMO === "1",
+    googleMcpReady: enabled && !!origin && !!googleClient(env),
     key: keyStatus(env),
     callback: origin && origin + "/oauth",
     providers: {

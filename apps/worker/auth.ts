@@ -9,6 +9,8 @@ export interface Env {
   MAILROOM_SOURCE_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_MCP_CLIENT_ID?: string;
+  GOOGLE_MCP_CLIENT_SECRET?: string;
   MICROSOFT_CLIENT_ID?: string;
   MICROSOFT_CLIENT_SECRET?: string;
   CONSOLE_ORIGIN?: string;

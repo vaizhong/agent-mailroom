@@ -2,12 +2,14 @@ import { addressOf, input, Problem, type Env } from "../auth";
 import { eligible } from "../task-writes";
 import {
   providers,
+  workspaceDomain,
   imapDomains,
   type Provider,
   type MailSource,
   type SourceOverview,
 } from "../../../packages/core/sources";
-import { clients, exchange, inspectInbox } from "./oauth";
+import { removeGoogle } from "../google/purge";
+import { clients, exchange, inspectInbox, googleClient } from "./oauth";
 import { withImap } from "./imap";
 import { SyncFailure, type Cursor } from "./protocol";
 import { configured, seal } from "./vault";
@@ -18,7 +20,7 @@ import { sync } from "./sync";
 async function overview(env: Env, request: Request): Promise<SourceOverview> {
   const [sources, owners] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT s.mailbox,s.provider,s.connected,s.synced,s.paused,s.lease_until>?1 syncing,s.error,s.attempted,s.failures,s.due,
+      `SELECT s.mailbox,s.provider,s.google_internal googleInternal,s.connected,s.synced,s.paused,s.lease_until>?1 syncing,s.error,s.attempted,s.failures,s.due,
       CASE WHEN s.blocked_until>?1 THEN s.blocked_until END retryAfter,
       json_extract(s.cursor,'$.more') more,
       (SELECT count(DISTINCT message) FROM source_receipts r WHERE r.mailbox=s.mailbox AND r.provider=s.provider) imported,
@@ -33,8 +35,10 @@ async function overview(env: Env, request: Request): Promise<SourceOverview> {
     enabled: configured(env),
     demo: env.MAILROOM_DEMO === "1",
     oauth: clients(env),
+    googleMcp: googleClient(env),
     sources: (sources.results as unknown as MailSource[]).map((r) => ({
       ...r,
+      googleInternal: r.provider === "gmail" ? !!r.googleInternal : undefined,
       paused: !!r.paused,
       syncing: !!r.syncing,
       more: !!r.more,
@@ -118,6 +122,15 @@ async function connectSource(
   )
     throw new Problem(400, "Unknown provider");
   const provider = data.provider as Provider;
+  const internal = data.internalDomain !== undefined;
+  if (
+    internal &&
+    (provider !== "gmail" || data.internalDomain !== workspaceDomain(mailbox))
+  )
+    throw new Problem(
+      400,
+      "An eligible Workspace domain and admin attestation are required",
+    );
   const db = env.DB;
   const existing = await db
     .prepare(
@@ -172,17 +185,26 @@ async function connectSource(
     writes.push(
       db
         .prepare(
-          `UPDATE mail_sources SET secret=?,paused=?,error=NULL,failures=0,blocked_until=NULL,due=?,lease=NULL,lease_until=0
+          `UPDATE mail_sources SET secret=?,paused=?,google_internal=?,error=NULL,failures=0,blocked_until=NULL,due=?,lease=NULL,lease_until=0
       WHERE mailbox=? AND provider=? AND lease_until<=? AND coalesce(blocked_until,0)<=?`,
         )
-        .bind(secret, Number(defer), now, mailbox, provider, now, now),
+        .bind(
+          secret,
+          Number(defer),
+          Number(internal),
+          now,
+          mailbox,
+          provider,
+          now,
+          now,
+        ),
     );
   } else
     writes.push(
       db
         .prepare(
-          `INSERT INTO mail_sources(mailbox,provider,secret,cursor,connected,due,paused)
-    VALUES(?,?,?,?,?,?,?) ON CONFLICT(mailbox) DO NOTHING`,
+          `INSERT INTO mail_sources(mailbox,provider,secret,cursor,connected,due,paused,google_internal)
+    VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(mailbox) DO NOTHING`,
         )
         .bind(
           mailbox,
@@ -192,6 +214,7 @@ async function connectSource(
           now,
           now,
           Number(defer),
+          Number(internal),
         ),
     );
   await change(
@@ -199,7 +222,7 @@ async function connectSource(
     writes,
     mailbox,
     existing?.provider ? "reconnect" : "connect",
-    provider,
+    internal ? "gmail.internal" : provider,
   );
   return defer;
 }
@@ -219,6 +242,7 @@ export async function manageSources(
   const mailbox = addressOf(data.mailbox);
   const db = env.DB;
   const command = path.slice("/admin/sources/".length);
+  if (command === "remove-google") return removeGoogle(db, mailbox, data);
   if (command === "owner") {
     const agent = data.agent;
     if (agent !== null && typeof agent !== "string")
@@ -244,7 +268,11 @@ export async function manageSources(
       db,
       [
         db
-          .prepare(sql + " WHERE mailbox=? AND lease_until<=?")
+          .prepare(
+            sql +
+              " WHERE mailbox=? AND lease_until<=?" +
+              (command === "disconnect" ? " AND provider<>'gmail'" : ""),
+          )
           .bind(mailbox, Date.now()),
       ],
       mailbox,

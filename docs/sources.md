@@ -1,4 +1,6 @@
-# V2.4 多邮箱聚合
+# 多邮箱聚合
+
+V2.6 更新了 [Google 授权与断开流程](google.md)。持续同步的 Gmail 地址默认仅供人工查看，即使已有 Agent 密钥也受限。配置为符合条件的组织内部使用后才可重新启用该地址的 Agent 访问。部署时请核对[数据库迁移](deployment.md)。
 
 一个管理员可以把 Gmail、Outlook、QQ 邮箱、网易 163 和原有的域名邮箱放在同一个收件箱里。每个地址独立设置负责人。不同地址收到同一封邮件时，两个会话各自保留已读、标签、归档和任务状态。
 
@@ -29,7 +31,8 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 | 变量 | 适用范围 |
 | --- | --- |
 | `MAILROOM_SOURCE_KEY` | 所有外部连接共用的本实例密钥，64 个十六进制字符。与 `ADMIN_TOKEN` 分开生成 |
-| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | 接入 Gmail 时设置 |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | Gmail 持续只读同步 |
+| `GOOGLE_MCP_CLIENT_ID`、`GOOGLE_MCP_CLIENT_SECRET` | 可选的 Gmail 临时访问，单独注册 AI Agent 客户端。可用 `npm run doctor:google` 检查公开工具 |
 | `MICROSOFT_CLIENT_ID`、`MICROSOFT_CLIENT_SECRET` | 接入 Outlook 时设置 |
 
 未配置接入密钥时，现有域名邮箱、统一视图和任务分派仍可用。密钥用于加密保存刷新令牌和客户端授权码。备份 D1 时单独保管密钥。更换密钥后，旧连接需要重新授权。
@@ -89,7 +92,8 @@ npm run doctor -- gmail
 - Gmail 使用[历史记录](https://developers.google.com/workspace/gmail/api/guides/sync)，Outlook 使用 [Graph 增量链接](https://learn.microsoft.com/en-us/graph/api/message-delta?view=graph-rest-1.0)，IMAP 使用 UID 与 UIDVALIDITY。每封邮件的导入记录与任务一起提交。整批成功才推进进度，重试时跳过已有记录。同一邮箱中原始内容完全一致的邮件只保存一次。
 - Gmail 历史失效和 Outlook 增量链接过期会从已保存的窗口重新读取。云端单页超过批量上限时，保留余下的邮件标识与下一页位置。IMAP 每次缓存最多 100 个匹配 UID，新到邮件按上一轮检索的上界继续查找。UIDVALIDITY 改变后重新检索。
 - 临时故障按 1、2、4、8、16、30 分钟逐次延后，最多等待 30 分钟后重新排队，成功后清零。手动 **重试** 可提前检查已恢复的服务。遇到 429、Gmail 配额限制或 503 返回的 `Retry-After` 时，支持秒数和 HTTP 日期，等待期间手动同步与连接测试都会受限。限流未指定等待时间时至少等 15 分钟。[Gmail 错误处理](https://developers.google.com/workspace/gmail/api/guides/handle-errors) · [Graph 限流说明](https://learn.microsoft.com/en-us/graph/throttling)
-- 授权失效后会暂停。在 **自检 → 重新授权** 更新凭据会保留同步进度。原先手动暂停的连接会继续暂停。如果执行环境在处理中断，2 分钟的邮箱锁到期后即可继续。**断开** 删除本地连接凭据并停止拉取，保留邮件、任务、去重记录和 Agent 授权。需要停止 Agent 访问时请另行撤销密钥，并到原服务商撤销相应授权。
+- 授权失效后会暂停。在 **自检 → 重新授权** 更新凭据会保留同步进度。原先手动暂停的连接会继续暂停。如果执行环境在处理中断，2 分钟的邮箱锁到期后即可继续。
+- **断开** Outlook、QQ 或 163 会删除本地连接凭据并停止拉取，保留邮件、任务、去重记录和 Agent 授权。Gmail 须另行确认清理导入副本和关联授权。请同时核查服务商授权及已导出数据。[清理范围](google.md#断开和清理)
 
 ## 管理 API
 
@@ -102,6 +106,7 @@ npm run doctor -- gmail
 | `POST /v1/admin/sources/check` | 传 `mailbox`。返回 `{ok:true,checkedAt}` 或 `{ok:false,error}`。同步占用时返回 409，服务商冷却中返回 429 |
 | `POST /v1/admin/sources/connect` | `mailbox`、`provider`、`days`、`code`。服务商取 `gmail`、`outlook`、`qq`、`163`。OAuth 另传 `verifier`。新连接可用 `defer: true` 暂缓导入。合并已有邮箱传 `existing: true`，重新授权还需 `reconnect: true` |
 | `POST /v1/admin/sources/owner` | `mailbox` 和 `agent`。传 Agent ID 或用 `null` 清除默认负责人 |
+| `POST /v1/admin/sources/remove-google` | 确认地址与旧版副本数后清理，参见 [Google 指南](google.md)。Gmail 的组织内部使用声明通过 `connect` 的 `internalDomain` 字段传入 |
 | `POST /v1/admin/sources/{sync,pause,resume,disconnect}` | `mailbox`。同步操作返回成功表示已受理，完成情况在连接列表查看 |
 | `GET /v1/threads?mailbox=*` | 跨邮箱列表，支持原有文件夹、标签、搜索及分页。每行返回 `mailbox` 和可空的 `ownerName` |
 | `GET /v1/threads/latest?mailbox=*` | 跨邮箱收件、草稿、任务变化标识 |

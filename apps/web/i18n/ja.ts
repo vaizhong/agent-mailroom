@@ -478,6 +478,91 @@ export const ja: Messages = {
   rulesEmpty:
     "例えば配送トラブルのメールにスターを付け、物流担当に割り当て、一定時間後にサポートに引き継げます。",
   firstRuleCreate: "最初のルールを作成",
+  skipConflict: "メールの本文に相違あり",
+  reviewNeeded: "再確認が必要です",
+  reviewBlocked:
+    "別の返信が送信中か結果が不明です。送信サービスの記録を確認してください。",
+  reviewStale:
+    "会話またはタスクが変わりました。内容を確認し、理由を添えて新版を保存してから承認してください。",
+  reviewReloaded:
+    "最新の審査内容を読み込みました。未保存の変更を確認してください。",
+  latestInbound: "新着メール",
+  bodyConflict:
+    "テキストと HTML の内容が異なります。両方を確認してください。このメールへの自動返信は停止しています。",
+  outsideReply: "別の場所で返信済み",
+  recordOutside: "返信を記録",
+  outsideHelp:
+    "このメールへの返信を記録し、関連する下書きの承認を保留します。メールは送信されません。",
+  editBody: "本文を編集",
+  editNote: "変更・再確認の理由",
+  versionHistory: "変更履歴",
+  compareEdit: "変更点",
+  unchangedText: "本文に変更なし",
+  keptRecipient: "編集できるのは本文のみです。保存しても送信されません。",
+  saveVersion: "新版を保存",
+  versionSaved: "新版を保存しました。送信前に承認してください。",
+  actualRecipient: "送信先を確認しました",
+  acceptedNote: "Resend が受け付けました。受信者への配信は未確認です。",
+  discardEdit: "変更を破棄",
+  lockedReply: "差出人または返信先が異なります。下書きの宛先は当初のままです。",
+  lastReply: "前の返信",
+  mailReadOnly:
+    "このアドレスからは送信できません。接続された外部受信箱は読み取り専用で、別の送信元には切り替わりません。",
+  reviewedVersion: "承認済みの版",
+  beforeEdit: "変更前の本文",
+  googlePilot: "Gmail の一時アクセス",
+  googlePurpose:
+    "Google 公式 MCP で Gmail を検索します。受信箱には取り込みません。閉じるか 15 分後にセッションが終了します。",
+  googleSetup:
+    "AI エージェント専用のウェブクライアントで Gmail API と Gmail MCP を有効にし、サーバー変数を設定してください。",
+  googleDocs: "Google 設定ガイド",
+  googleDraftOpt: "Gmail で返信の下書き作成を許可",
+  newReplyAddress: "最新メールの返信先",
+  googleDraftAccess:
+    "作成前に Gmail の下書き一覧を確認します。送信権限は求めません。確認と送信は Gmail で行ってください。",
+  googleCheckDrafts:
+    "すでに下書きがあるか、一覧の確認が完了していません。Gmail の下書きを確認してください。",
+  googleStart: "Google で続行",
+  googleEnd: "セッションを終了",
+  googleSearchHint: "Gmail を検索（例 subject:注文）",
+  googleFind: "Gmail を検索",
+  googleEmpty: "該当するスレッドはありません",
+  googleResults: "検索結果に戻る",
+  googleDraft: "Gmail に下書きを作成",
+  googleSaved: "下書きを作成しました。Gmail で宛先を確認して送信してください。",
+  googleLocked:
+    "返信済み、下書きあり、または本文に相違がある可能性があります。Gmail で確認してください。",
+  googleStale: "スレッドまたは承認が変わりました。もう一度開いてください。",
+  googleExpired: "セッションが終了しました。もう一度認証してください。",
+  googleDenied: "Google へのアクセスが拒否され、操作を停止しました。",
+  googleOutcome:
+    "結果が不明です。再試行の前に Gmail の下書きを確認してください。",
+  googleApproval: "Google からの確認",
+  googleHuman:
+    "Gmail 同期は手動閲覧専用です。エージェントのアクセスと自動割り当ては無効です。",
+  googleAttest:
+    "Workspace 管理者が Google でこのプロジェクトの内部利用例外を認証済みで、データは組織内だけで処理します。",
+  googleInternal: "Workspace 組織内のエージェント",
+  googleTesting:
+    "テスト中の外部 OAuth アプリは、7 日後に再認証が必要な場合があります。",
+  googlePurge:
+    "接続と Gmail から取り込んだメール、添付、関連タスク、返信、版履歴を削除します。Gmail の原本には影響しません。元に戻せません。",
+  googleRemoved: "Gmail の接続を解除し、取り込んだコピーを削除しました。",
+  googleLegacy:
+    "下記の旧バージョンの取り込み件数を確認しました。別の取得元を確認できないため、これらは削除されます。",
+  googleRemoveAccess:
+    "このアドレスのエージェント権限と既定の割り当ても解除します。",
+  googleHistory: "Gmail の取り込みを削除",
+  googleRecheck:
+    "再認証時にもう一度確認してください。セルフホストだけでは対象になりません。",
+  markOutside: "別の場所で返信済みにする",
+  reviewText: "送信する本文",
+  bodySent: "本文",
+  unanswered: "未返信",
+  unansweredTip:
+    "ここで受理された返信と手動で記録した返信を除きます。送信結果が不明な場合は先に確認してください。",
+  googleReady:
+    "専用の Google MCP クライアントを設定済みです。一時アクセスでログインと検索を確認してください。",
   skipImported: "外部からの読み取り専用同期",
   skipAutomatic: "自動メールまたはメーリングリスト",
   skipAddress: "エンベロープまたは送受信先が不一致",

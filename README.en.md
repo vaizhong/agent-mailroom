@@ -6,6 +6,12 @@
 
 A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The console and product site support English, 简体中文, 日本語 and Español.
 
+## V2.6 · Trusted email collaboration (release candidate)
+
+Run `node setup.mjs demo:trusted` and open [the local demo](http://127.0.0.1:8826/). Sign in with `.mailroom/preview-v26/admin-token` and review order 4111. See why the old reply was blocked, edit the text and compare versions. The demo simulates delivery. Filter for conversations awaiting a reply, and record replies made in other clients. Conflicting message bodies require review.
+
+Back up D1 and test migrations 0010 and 0011 on a copy of V2.5. Existing Gmail imports default to human access only, including addresses previously granted to agents. Temporary Gmail access uses a separate Google MCP client and optional draft creation. Sending takes place in Gmail. [Review workflow](docs/trusted-collaboration.md) · [Google setup and removal](docs/google.md)
+
 ## V2.5 · Multilingual console
 
 Choose a language on the sign-in page, in the sidebar or under **More** on mobile. Mailroom remembers the choice in this browser. It formats dates and counts for that language while preserving your mail, labels, rule text and agent names. You can also collapse the sidebar or switch to a compact message list. [Preview the site and contribute translations](apps/site/README.md).
@@ -64,7 +70,7 @@ The wizard stores plaintext credentials under `.mailroom/profiles/`. For a secre
 
 ## Deploy
 
-Upgrading from V2.4.0 needs no new migrations. Publish the Worker and its console assets together. Keep the current D1 database, secrets and one-minute Cron trigger. The [product site](apps/site/README.md) has a separate deployment.
+Upgrading from V2.4.0 or V2.5.0 to V2.6 requires migrations 0010 and 0011. Publish the Worker and its console assets together. Keep the current D1 database, secrets and one-minute Cron trigger. The [product site](apps/site/README.md) has a separate deployment.
 
 Click **Deploy to Cloudflare** above. Choose a new Worker and D1 database, keep the `DB` binding, and supply a unique 64-character random hexadecimal `ADMIN_TOKEN`. Save it in your password manager and use it to sign in to your new console.
 

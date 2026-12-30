@@ -24,6 +24,7 @@ import { Inbound } from "../inbound";
 import { Modal, NewItem } from "../forms";
 import { ConnectMailbox } from "./connect";
 import { Diagnostics } from "./diagnostics";
+import { GooglePanel } from "./google";
 import {
   OwnerPicker,
   SourceControls,
@@ -36,6 +37,7 @@ type Notice = { mailbox: string } & (
   | {
       action:
         | "disconnect"
+        | "googleRemoved"
         | "reconnectedPaused"
         | "reconnected"
         | "connected"
@@ -53,9 +55,13 @@ function NoticeText({ notice }: { notice: Notice }) {
   return mailbox + " · " + ui[notice.action];
 }
 type Dialog =
+  | { kind: "google" }
   | { kind: "connect"; source?: MailSource; provider?: Provider }
   | { kind: "diagnostics"; mailbox?: string; provider?: Provider }
-  | { kind: "disconnect" | "settings" | "grant"; mailbox: string };
+  | {
+      kind: "disconnect" | "settings" | "grant" | "remove-google";
+      mailbox: string;
+    };
 type Props = {
   api: ConsoleApi;
   boxes: Mailbox[];
@@ -114,7 +120,7 @@ export function MailboxManager({
   }, [api, tick, reload]);
 
   async function change(
-    command: SyncAction | "owner" | "disconnect",
+    command: SyncAction | "owner" | "disconnect" | "remove-google",
     mailbox: string,
     agent?: string,
   ) {
@@ -124,6 +130,13 @@ export function MailboxManager({
     try {
       await api.change("sources/" + command, {
         mailbox,
+        ...(command === "remove-google"
+          ? {
+              confirm: mailbox,
+              legacy:
+                boxes.find((b) => b.address === mailbox)?.legacyGoogle ?? 0,
+            }
+          : {}),
         ...(command === "owner" ? { agent: agent || null } : {}),
       });
       if (command === "owner")
@@ -133,6 +146,8 @@ export function MailboxManager({
           name: agents.find((a) => a.id === agent)?.name,
         });
       if (command === "disconnect") say({ mailbox, action: "disconnect" });
+      if (command === "remove-google")
+        say({ mailbox, action: "googleRemoved" });
       reload();
     } catch (e) {
       fail(
@@ -148,6 +163,10 @@ export function MailboxManager({
     }
   }
   const sources = new Map(overview?.sources.map((s) => [s.mailbox, s]));
+  const legacy =
+    dialog?.kind === "remove-google"
+      ? boxes.find((b) => b.address === dialog.mailbox)?.legacyGoogle
+      : 0;
   const inspecting =
     dialog?.kind === "diagnostics" && dialog.mailbox
       ? sources.get(dialog.mailbox)
@@ -160,6 +179,9 @@ export function MailboxManager({
           <p>{ui.sourceIntro}</p>
         </div>
         <div className="source-entry">
+          <button disabled={!overview} onClick={() => show({ kind: "google" })}>
+            {ui.googlePilot}
+          </button>
           <button
             onClick={() => show({ kind: "diagnostics" })}
             disabled={!overview}
@@ -253,14 +275,27 @@ export function MailboxManager({
                 </div>
                 {overview && (
                   <div className="source-detail">
-                    <OwnerPicker
-                      agents={agents}
-                      mailbox={mailbox}
-                      owner={overview.owners[mailbox] ?? ""}
-                      busy={busy}
-                      select={(id) => change("owner", mailbox, id)}
-                      grant={() => show({ kind: "grant", mailbox })}
-                    />
+                    {box.agentRestricted ? (
+                      <small>{ui.googleHuman}</small>
+                    ) : (
+                      <OwnerPicker
+                        agents={agents}
+                        mailbox={mailbox}
+                        owner={overview.owners[mailbox] ?? ""}
+                        busy={busy}
+                        select={(id) => change("owner", mailbox, id)}
+                        grant={() => show({ kind: "grant", mailbox })}
+                      />
+                    )}
+                    {box.agentRestricted && source?.provider !== "gmail" && (
+                      <button
+                        className="danger"
+                        disabled={busy}
+                        onClick={() => show({ kind: "remove-google", mailbox })}
+                      >
+                        {ui.googleHistory}
+                      </button>
+                    )}
                     {!source && (
                       <small>
                         {box.latest
@@ -276,12 +311,21 @@ export function MailboxManager({
                         onAction={(action) => change(action, mailbox)}
                         diagnose={() => show({ kind: "diagnostics", mailbox })}
                         reconnect={() => show({ kind: "connect", source })}
-                        disconnect={() => show({ kind: "disconnect", mailbox })}
+                        disconnect={() =>
+                          show({
+                            kind:
+                              source.provider === "gmail"
+                                ? "remove-google"
+                                : "disconnect",
+                            mailbox,
+                          })
+                        }
                       />
                     )}
                   </div>
                 )}
                 {source && <SourceStatus source={source} />}
+                {source?.googleInternal && <small>{ui.googleInternal}</small>}
               </section>
             );
           })}
@@ -289,6 +333,9 @@ export function MailboxManager({
       )}
       {boxes.length > 0 && (
         <p className="assignment-help">{ui.assignmentHelp}</p>
+      )}
+      {dialog?.kind === "google" && overview && (
+        <GooglePanel api={api} overview={overview} close={close} />
       )}
       {dialog?.kind === "grant" && (
         <NewItem
@@ -361,6 +408,32 @@ export function MailboxManager({
               {ui.confirmDisconnect}
             </button>
           </div>
+        </Modal>
+      )}
+      {dialog?.kind === "remove-google" && (
+        <Modal title={ui.googleHistory} close={close} busy={busy}>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void change("remove-google", dialog.mailbox);
+            }}
+          >
+            <bdi>{dialog.mailbox}</bdi>
+            <p>{ui.googlePurge}</p>
+            <p>{ui.googleRemoveAccess}</p>
+            {!!legacy && (
+              <label className="confirm-source">
+                <input type="checkbox" required />
+                <span>
+                  {ui.googleLegacy} <strong>{legacy}</strong>
+                </span>
+              </label>
+            )}
+            <button className="primary danger" disabled={busy}>
+              {ui.confirmDisconnect}
+            </button>
+          </form>
         </Modal>
       )}
     </div>

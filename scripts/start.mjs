@@ -8,7 +8,8 @@ import { localRuntime, deliver } from "./runtime.mjs";
 
 const demo = process.argv.includes("--demo");
 const preview = demo && process.argv.includes("--preview");
-const unifiedDemo = demo && process.argv.includes("--unified");
+const trustedDemo = demo && process.argv.includes("--trusted");
+const unifiedDemo = trustedDemo || (demo && process.argv.includes("--unified"));
 const automationDemo =
   unifiedDemo || (demo && process.argv.includes("--automation"));
 const mailboxDemo =
@@ -16,6 +17,7 @@ const mailboxDemo =
 const collaboration =
   mailboxDemo || (demo && process.argv.includes("--collaboration"));
 function profile() {
+  if (trustedDemo) return { directory: "preview-v26", port: 8826 };
   if (unifiedDemo) return { directory: "preview-v24", port: 8804 };
   if (automationDemo) return { directory: "preview-v23", port: 8803 };
   if (mailboxDemo) return { directory: "preview-v22", port: 8802 };
@@ -45,6 +47,8 @@ const { mf, origin, db, token } = await localRuntime({
               "MAILROOM_SOURCE_KEY",
               "GOOGLE_CLIENT_ID",
               "GOOGLE_CLIENT_SECRET",
+              "GOOGLE_MCP_CLIENT_ID",
+              "GOOGLE_MCP_CLIENT_SECRET",
               "MICROSOFT_CLIENT_ID",
               "MICROSOFT_CLIENT_SECRET",
             ]
@@ -141,6 +145,10 @@ if (demo) {
         if (unifiedDemo && created) {
           const { seedUnified } = await import("./demo-unified.mjs");
           await seedUnified({ origin, token }, sample);
+          if (trustedDemo) {
+            const { seedTrusted } = await import("./demo-trusted.mjs");
+            await seedTrusted({ origin, token });
+          }
         }
       }
     }

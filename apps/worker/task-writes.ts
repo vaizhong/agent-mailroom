@@ -1,7 +1,7 @@
 import { noReview } from "./review-lock";
 
 export function eligibleFor(mailbox: "?2" | "flagged.mailbox" | "m.mailbox") {
-  return `SELECT a.id FROM agents a JOIN grants g ON g.agent=a.id
+  return `SELECT a.id FROM agents a JOIN agent_grants g ON g.agent=a.id
 WHERE a.scope='read' AND a.tasks=1 AND a.revoked IS NULL AND a.expires>?1 AND g.mailbox=${mailbox}`;
 }
 export const eligible = eligibleFor("?2");
@@ -53,6 +53,7 @@ export function enqueue(
       SELECT m.id,m.mailbox,?4,?1,?5,${owner}
       FROM messages m ${workflow ? "JOIN automation_runs r ON r.message=m.id AND r.id=?6" : ""}
       WHERE m.id=?3 AND m.mailbox=?2
+      ${source === "admin" ? "" : "AND NOT EXISTS (SELECT 1 FROM manual_google WHERE mailbox=?2)"}
       ${source === "admin" ? "AND " + noReview("?3", "?1") : ""}
       ON CONFLICT(message) DO NOTHING`,
       )

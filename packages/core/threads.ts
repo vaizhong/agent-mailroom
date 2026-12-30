@@ -7,6 +7,7 @@ export type Folder =
   | "archive"
   | "all"
   | "unread"
+  | "unanswered"
   | "tasks";
 export interface MailFlags {
   starred: boolean;
@@ -16,6 +17,7 @@ export interface MailFlags {
   through: number;
 }
 export interface MailEntry {
+  bodyConflict: boolean;
   id: string;
   subject: string;
   peer: string;
@@ -38,11 +40,14 @@ export interface ThreadPage {
   labels: string[];
 }
 export interface ThreadDetail extends MailFlags {
+  latest: string | null;
+  answered: number | null;
   items: MailEntry[];
   next: string | null;
 }
 export interface MailAction {
   action:
+    | "answered"
     | "star"
     | "unstar"
     | "read"

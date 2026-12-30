@@ -208,9 +208,11 @@ export function NewItem({
                       type="checkbox"
                       name="boxes"
                       value={b.address}
-                      defaultChecked={boxes.length === 1}
+                      disabled={b.agentRestricted}
+                      defaultChecked={!b.agentRestricted && boxes.length === 1}
                     />
                     {b.address}
+                    {b.agentRestricted && <small> · {ui.googleHuman}</small>}
                   </label>
                 ))}
               </fieldset>

@@ -186,13 +186,23 @@ export function ConversationView({
       });
       set({ ...data, ...flags });
       updateList(flags);
+      if (action.action === "answered") {
+        notify("outsideReply");
+        refresh();
+      }
       if (["archive", "restore", "unread"].includes(action.action)) {
         back();
         refresh();
       } else if (["label", "unlabel", "star", "unstar"].includes(action.action))
         refresh();
     } catch (e) {
-      fail(describe(e));
+      if (
+        action.action === "answered" &&
+        (e as { status?: number }).status === 409
+      ) {
+        fail("reviewChanged");
+        bump((n) => n + 1);
+      } else fail(describe(e));
     } finally {
       wait(false);
     }
@@ -303,6 +313,12 @@ export function ConversationView({
                 busy={busy}
                 initial={item.id === current.id}
                 shortcut={item.id === pending?.id}
+                answered={data.answered}
+                record={
+                  item.id === data.latest
+                    ? () => change({ action: "answered" })
+                    : undefined
+                }
                 agents={agents}
                 version={version + tick}
                 task={(assign) => task(item, assign)}
@@ -348,7 +364,7 @@ export function ConversationView({
             if (result) {
               notify(labels[result.state]);
               sync();
-            } else open(undefined);
+            } else sync();
           }}
         />
       ) : null}

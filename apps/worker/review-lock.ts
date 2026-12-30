@@ -7,7 +7,7 @@ export function noReview(message: "?3" | "?8", now: "?1" | "?11") {
       (o.state='sending' AND o.updated>${now}-60000)
       OR (o.state='pending' AND a.revoked IS NULL AND a.expires>${now}
         AND a.outbound!='none' AND EXISTS(
-          SELECT 1 FROM grants g WHERE g.agent=a.id AND g.mailbox=o.mailbox
+          SELECT 1 FROM agent_grants g WHERE g.agent=a.id AND g.mailbox=o.mailbox
         ))
     )
   )`;

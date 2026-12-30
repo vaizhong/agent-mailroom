@@ -86,7 +86,10 @@ async function inbound(subject, headers) {
 function decide(
   draft,
   action = "approve",
-  extra = { mode: draft.mode },
+  extra = {
+    mode: draft.mode,
+    ...(draft.confirmRecipient ? { confirmedTo: draft.to } : {}),
+  },
   server = rt,
 ) {
   return request(
@@ -206,6 +209,20 @@ test("reply locks target and thread, concurrent approvals claim the snapshot onc
   const draft = await api.reply(input);
   assert.equal(draft.originalSender, "hello@example.test");
   assert.equal(draft.to, "Desk@example.test");
+  assert.equal(draft.confirmRecipient, true);
+  assert.equal(
+    (await decide(draft, "approve", { mode: draft.mode })).status,
+    409,
+  );
+  assert.equal(
+    (
+      await decide(draft, "approve", {
+        mode: draft.mode,
+        confirmedTo: "hello@example.test",
+      })
+    ).status,
+    409,
+  );
   const results = await Promise.all([decide(draft), decide(draft)]);
   assert.deepEqual(results.map((x) => x.status).sort(), [200, 409]);
   assert.equal(calls.length, 1);

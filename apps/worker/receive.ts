@@ -37,6 +37,7 @@ export async function storeMail(
   const policy = await db
     .prepare(
       `SELECT s.attachments,s.destination,r.rules,a.rules automation,a.revision,o.agent owner,
+       EXISTS(SELECT 1 FROM manual_google WHERE mailbox=b.address) manual,
        EXISTS(SELECT 1 FROM messages WHERE id=?2) duplicate
        FROM mailboxes b LEFT JOIN inbound_settings s ON b.address=s.mailbox
        LEFT JOIN task_rules r ON r.mailbox=b.address AND r.enabled=1
@@ -47,6 +48,7 @@ export async function storeMail(
     .bind(mailbox, id)
     .first<{
       duplicate: number;
+      manual: number;
       attachments: number | null;
       destination: string | null;
       owner: string | null;
@@ -55,9 +57,30 @@ export async function storeMail(
       revision: string | null;
     }>();
   if (!policy) return { skipped: "Unknown envelope recipient" } as const;
+  const independentCopy = () =>
+    db
+      .prepare("UPDATE messages SET google_copy=0 WHERE id=? AND google_copy>0")
+      .bind(id);
   if (policy.duplicate) {
-    if (source) await receipt(db, mailbox, source, { id }).run();
+    if (source) {
+      const record = receipt(db, mailbox, source, { id });
+      if (source.provider === "gmail") await record.run();
+      else
+        await db.batch([
+          record,
+          db
+            .prepare(
+              "UPDATE messages SET google_copy=0 WHERE id=? AND google_copy>0 AND changes()>0",
+            )
+            .bind(id),
+        ]);
+    } else await independentCopy().run();
     return { id, webhook: undefined, reply: undefined };
+  }
+  if (policy.manual) {
+    policy.automation = null;
+    policy.rules = null;
+    policy.owner = null;
   }
   const mail = await parseMail(raw, from, Boolean(policy.attachments));
   const {
@@ -82,10 +105,10 @@ export async function storeMail(
   const batch = [
     db
       .prepare(
-        `INSERT INTO messages(id,mailbox,sender,subject,received,plain,markdown,reply_address,internet_id,thread_refs,conversation)
+        `INSERT INTO messages(id,mailbox,sender,subject,received,plain,markdown,reply_address,internet_id,thread_refs,conversation,body_conflict,google_copy)
         SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,coalesce(
           (SELECT m.conversation FROM json_each(?11) r JOIN messages m ON m.mailbox=?2 AND m.internet_id=r.value
-            ORDER BY r.key DESC,m.seq LIMIT 1),?12)
+            ORDER BY r.key DESC,m.seq LIMIT 1),?12),?14,?15
         WHERE ?13 IS NULL OR EXISTS(SELECT 1 FROM mail_sources WHERE mailbox=?2 AND lease=?13 AND paused=0)
         ON CONFLICT(id) DO NOTHING`,
       )
@@ -103,6 +126,8 @@ export async function storeMail(
         JSON.stringify(ancestors),
         ancestors[0] ?? internetId ?? id,
         source?.lease ?? null,
+        Number(mail.bodyConflict),
+        Number(source?.provider === "gmail"),
       ),
   ];
   const run =
@@ -122,7 +147,12 @@ export async function storeMail(
           },
         )
       : undefined;
-  if ((policy.rules || policy.owner) && !run?.task) {
+  if (
+    (policy.rules ||
+      policy.owner ||
+      (policy.automation && mail.bodyConflict)) &&
+    !run?.task
+  ) {
     const category = policy.rules
       ? classify(JSON.parse(policy.rules), { sender, subject })
       : "未分类";
@@ -138,6 +168,9 @@ export async function storeMail(
     );
   }
   if (policy.attachments) batch.push(...storeFiles(db, id, attachments));
+  // A simultaneous Gmail import can win the insert after our duplicate check.
+  // Only a native delivery can race the active pull connector for this address.
+  if (!source) batch.push(independentCopy());
   if (source) batch.push(receipt(db, mailbox, source, { id }));
   else if (policy.destination)
     batch.push(

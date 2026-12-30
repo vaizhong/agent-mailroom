@@ -139,7 +139,12 @@ test("Gmail imports a bounded snapshot, increments, never sends, and honors gran
     "resend",
   );
   await run("connect", box, { provider: "gmail", ...oauth }, 409);
-  const config = { provider: "gmail", existing: true, ...oauth };
+  const config = {
+    provider: "gmail",
+    internalDomain: "example.test",
+    existing: true,
+    ...oauth,
+  };
   const importStarted = Date.now();
   await run("connect", box, config);
   const initial = await settle(box);
@@ -223,9 +228,12 @@ test("Gmail imports a bounded snapshot, increments, never sends, and honors gran
   assert.equal(recovered.imported, 2);
   assert.equal(recovered.error, null);
   assert.equal(JSON.parse((await state()).cursor).gmail.history, "105");
-  await run("disconnect", box);
+  await run("disconnect", box, {}, 409);
+  await run("remove-google", box, { confirm: box, legacy: 0 });
   assert.equal(await state(), null);
-  assert.equal((await api.list({ mailbox: box })).items.length, 2);
+  assert.equal((await api.list({ mailbox: box })).items.length, 0);
+  assert.equal((await api.tasks({ mailbox: box })).items.length, 0);
+  await assert.rejects(agent.list({ mailbox: box }), { status: 403 });
 });
 
 test("Outlook imports MIME, follows opaque Graph pages, rotates the token, and resumes after failure", async (t) => {
@@ -379,6 +387,7 @@ test("an interrupted import retries only uncommitted items and enqueues each mes
   await run("connect", mailbox, {
     ...oauth,
     provider: "gmail",
+    internalDomain: "example.test",
     days: 0,
     existing: true,
   });

@@ -86,7 +86,14 @@ export async function failConnection(
   const restricted = requested !== undefined || reason === "throttled";
   // An interactive read test must not reset a paused or backlogged import.
   if (check && !restricted && (source.paused || reason !== "credentials")) {
-    await release(db, source);
+    if (reason === "credentials" && source.provider === "gmail")
+      await db
+        .prepare(
+          "UPDATE mail_sources SET lease=NULL,lease_until=0,google_internal=0 WHERE mailbox=? AND lease=?",
+        )
+        .bind(source.mailbox, source.lease)
+        .run();
+    else await release(db, source);
     return reason;
   }
   const backoff = Math.min(30, 2 ** Math.min(source.failures, 5)) * minute;
@@ -97,6 +104,7 @@ export async function failConnection(
   await db
     .prepare(
       `UPDATE mail_sources SET error=?1,due=?2,blocked_until=?3,failures=failures+1,
+        google_internal=CASE WHEN ?1='credentials' THEN 0 ELSE google_internal END,
         paused=CASE WHEN ?1='credentials' THEN 1 ELSE paused END,lease=NULL,lease_until=0
         WHERE mailbox=?4 AND lease=?5`,
     )

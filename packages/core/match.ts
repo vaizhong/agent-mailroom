@@ -1,4 +1,5 @@
 import type { AutomationRule } from "./automation";
+import { authored } from "./content";
 
 export interface MailSample {
   sender: string;
@@ -17,7 +18,7 @@ export function matchRule(rules: AutomationRule[], sample: MailSample) {
       (!match.sender || sender === match.sender.toLowerCase()) &&
       (!match.subject || subject.includes(match.subject.toLowerCase())) &&
       (!match.body ||
-        (body ??= sample.body.toLowerCase()).includes(
+        (body ??= authored(sample.body).toLowerCase()).includes(
           match.body.toLowerCase(),
         )),
   );

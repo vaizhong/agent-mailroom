@@ -16,6 +16,42 @@ import { labels } from "../outbox";
 import { AccountDot, Correspondent, MessageTime } from "./identity";
 import { TaskStrip } from "./task-strip";
 
+function ExternalReply({
+  at,
+  mark,
+  busy,
+}: {
+  at: number | null;
+  mark: () => void;
+  busy: boolean;
+}) {
+  const ui = useCopy();
+  const [confirm, show] = useState(false);
+  return (
+    <div className="external-record">
+      {at ? (
+        <span>
+          {ui.outsideReply} · {ui.stamp(at)}
+        </span>
+      ) : confirm ? (
+        <>
+          <p>{ui.outsideHelp}</p>
+          <button disabled={busy} onClick={() => show(false)}>
+            {ui.reviewAgain}
+          </button>
+          <button disabled={busy} className="primary" onClick={mark}>
+            {ui.recordOutside}
+          </button>
+        </>
+      ) : (
+        <button disabled={busy} onClick={() => show(true)}>
+          {ui.markOutside}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Letter({
   api,
   item,
@@ -27,6 +63,8 @@ export function Letter({
   review,
   busy,
   version,
+  answered,
+  record,
 }: {
   api: ConsoleApi;
   item: MailEntry;
@@ -38,6 +76,8 @@ export function Letter({
   review: () => void;
   busy: boolean;
   version: number;
+  answered: number | null;
+  record?: () => void;
 }) {
   const ui = useCopy();
   const [expanded, toggle] = useState(initial);
@@ -88,8 +128,15 @@ export function Letter({
       {expanded && (
         <>
           <div className="letter-body">
+            {item.bodyConflict && (
+              <div className="mail-versions">{ui.bodyConflict}</div>
+            )}
             {incoming ? (
-              <Incoming api={api} mailbox={mailbox} id={item.id} />
+              <Incoming api={api} mailbox={mailbox} id={item.id}>
+                {record && (
+                  <ExternalReply at={answered} mark={record} busy={busy} />
+                )}
+              </Incoming>
             ) : (
               <Outgoing key={item.state} api={api} id={item.id} />
             )}

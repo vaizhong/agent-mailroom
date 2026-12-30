@@ -11,7 +11,7 @@ export const active = `o.agent IS NOT NULL AND a.revoked IS NULL AND a.expires>?
  AND (o.parent IS NOT NULL OR a.outbound='compose')
  AND NOT EXISTS(SELECT 1 FROM tasks linked WHERE linked.message=o.parent
    AND (linked.completed IS NOT NULL OR linked.owner IS NOT o.agent))
- AND EXISTS(SELECT 1 FROM grants g WHERE g.agent=o.agent AND g.mailbox=o.mailbox)`;
+ AND EXISTS(SELECT 1 FROM agent_grants g WHERE g.agent=o.agent AND g.mailbox=o.mailbox)`;
 export const effective = `CASE
  WHEN o.state='pending' AND NOT (${active}) THEN 'inactive'
  WHEN o.state='sending' AND o.updated<=?1-60000 THEN 'unknown'
@@ -51,7 +51,8 @@ export async function listDrafts(
   const args: (number | string)[] = [Date.now()];
   let where = " WHERE 1=1";
   if (actor.scope !== "admin") {
-    where += " AND o.agent=?2";
+    where +=
+      " AND o.agent=?2 AND EXISTS(SELECT 1 FROM agent_grants g WHERE g.agent=o.agent AND g.mailbox=o.mailbox)";
     args.push(actor.id);
   }
   const count = env.DB.prepare(
@@ -67,11 +68,23 @@ export async function listDrafts(
     where += " AND o.seq<?";
     args.push(Number(before));
   }
+  const stale =
+    actor.scope === "admin"
+      ? ",CASE WHEN o.state='pending' AND o.parent IS NOT NULL THEN (SELECT stale FROM reply_context c WHERE c.id=o.id) END needsReview"
+      : "";
   const rows = env.DB.prepare(
-    "SELECT " + columns + tables + where + " ORDER BY o.seq DESC LIMIT 26",
+    "SELECT " +
+      columns +
+      stale +
+      tables +
+      where +
+      " ORDER BY o.seq DESC LIMIT 26",
   ).bind(...args);
   const [total, page] = await env.DB.batch([count, rows]);
-  const items = page.results.slice(0, 25) as unknown as DraftSummary[];
+  const items = (page.results.slice(0, 25) as unknown as DraftSummary[]).map(
+    ({ needsReview, ...item }) =>
+      needsReview ? { ...item, needsReview: true } : item,
+  );
   return {
     items,
     next: page.results.length > 25 ? items[24].seq : null,
@@ -79,12 +92,21 @@ export async function listDrafts(
   };
 }
 
-export type RecordDraft = Omit<Draft, "mode" | "retryable"> &
-  Payload & { enabled: number };
+export type RecordDraft = Omit<
+  Draft,
+  "mode" | "retryable" | "confirmRecipient"
+> &
+  Payload & { enabled: number; changedAddress: number; submitted: string };
 export async function lookup(env: Env, actor: Actor, id: string) {
-  const own = actor.scope === "admin" ? "" : " AND o.agent=?";
+  const own =
+    actor.scope === "admin"
+      ? ""
+      : " AND o.agent=? AND EXISTS(SELECT 1 FROM agent_grants g WHERE g.agent=o.agent AND g.mailbox=o.mailbox)";
   const row = await env.DB.prepare(
-    `SELECT ${columns},o.body AS text,o.reason,o.provider_id AS providerId,o.approved,o.revision,
+    `SELECT ${columns},o.body AS text,o.reason,o.provider_id AS providerId,o.approved,o.approved_revision AS approvedRevision,o.revision,
+ EXISTS(SELECT 1 FROM messages latest WHERE latest.id=o.reviewed_message
+   AND (latest.sender<>o.recipient OR latest.reply_address IS NOT o.recipient)) changedAddress,
+ coalesce((SELECT body FROM draft_versions WHERE draft=o.id ORDER BY seq LIMIT 1),o.body) submitted,
  o.in_reply_to AS inReplyTo,o.thread_refs AS threadRefs,m.sender AS originalSender,
  (${active}) AS enabled ${tables} LEFT JOIN messages m ON m.id=o.parent WHERE o.id=?${own}`,
   )
@@ -94,7 +116,14 @@ export async function lookup(env: Env, actor: Actor, id: string) {
   return row;
 }
 export function present(env: Env, row: RecordDraft): Draft {
-  const { inReplyTo, threadRefs, enabled, ...draft } = row;
+  const {
+    inReplyTo,
+    threadRefs,
+    enabled,
+    submitted,
+    changedAddress,
+    ...draft
+  } = row;
   const mode = senderMode(env, draft.mailbox);
   const retryable = Boolean(
     enabled &&
@@ -103,7 +132,19 @@ export function present(env: Env, row: RecordDraft): Draft {
       Date.now() - draft.approved < retryWindow &&
       (draft.state === "failed" || draft.state === "unknown"),
   );
-  return { ...draft, mode, retryable };
+  const confirmRecipient =
+    !!draft.parent &&
+    (recipientOf(draft.originalSender) !== draft.to || !!changedAddress);
+  return { ...draft, mode, retryable, confirmRecipient };
+}
+
+export function draftText(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    !!value.trim() &&
+    value.length <= 30000 &&
+    !value.includes("\0")
+  );
 }
 
 function subjectOf(value: unknown) {
@@ -133,10 +174,7 @@ export async function submit(
   ];
   if (
     Object.keys(body).some((k) => !fields.includes(k)) ||
-    typeof text !== "string" ||
-    !text.trim() ||
-    text.length > 30000 ||
-    text.includes("\0") ||
+    !draftText(text) ||
     typeof requestId !== "string" ||
     !/^[A-Za-z0-9_.-]{1,96}$/.test(requestId)
   )
@@ -145,7 +183,7 @@ export async function submit(
     throw new Problem(403, "New messages not permitted");
   if (
     !(await db
-      .prepare("SELECT 1 FROM grants WHERE mailbox=? AND agent=?")
+      .prepare("SELECT 1 FROM agent_grants WHERE mailbox=? AND agent=?")
       .bind(mailbox, actor.id)
       .first())
   )
@@ -194,11 +232,13 @@ export async function submit(
   await db.batch([
     db
       .prepare(
-        `INSERT INTO outbox(id,agent,mailbox,request_id,recipient,subject,body,parent,in_reply_to,thread_refs,state,created,updated,revision,conversation)
-  SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'pending',?11,?12,?13,coalesce((SELECT conversation FROM messages WHERE id=?8 AND mailbox=?3),?1)
-  WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE message=?8)
-    OR (EXISTS (SELECT 1 FROM tasks t JOIN agents a ON a.id=t.owner JOIN grants g ON g.agent=a.id AND g.mailbox=t.mailbox
-        WHERE t.message=?8 AND t.owner=?2 AND t.completed IS NULL AND a.tasks=1 AND a.revoked IS NULL AND a.expires>?11)
+        `INSERT INTO outbox(id,agent,mailbox,request_id,recipient,subject,body,parent,in_reply_to,thread_refs,state,created,updated,revision,conversation,reviewed_task,reviewed_through)
+  SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'pending',?11,?12,?13,coalesce((SELECT conversation FROM messages WHERE id=?8 AND mailbox=?3),?1),
+    (SELECT revision FROM tasks WHERE message=?8),
+    (SELECT max(seq) FROM messages WHERE mailbox=?3 AND conversation=(SELECT conversation FROM messages WHERE id=?8))
+  WHERE ?8 IS NULL OR ((NOT EXISTS (SELECT 1 FROM tasks WHERE message=?8)
+    OR EXISTS (SELECT 1 FROM tasks t JOIN agents a ON a.id=t.owner JOIN agent_grants g ON g.agent=a.id AND g.mailbox=t.mailbox
+        WHERE t.message=?8 AND t.owner=?2 AND t.completed IS NULL AND a.tasks=1 AND a.revoked IS NULL AND a.expires>?11))
     AND ${noReview("?8", "?11")})
   ON CONFLICT(agent,request_id) DO NOTHING`,
       )
@@ -233,7 +273,7 @@ export async function submit(
     row.mailbox !== mailbox ||
     row.to !== to ||
     row.subject !== subject ||
-    row.text !== text ||
+    row.submitted !== text ||
     row.parent !== parent
   )
     throw new Problem(409, "Request ID already used for a different draft");

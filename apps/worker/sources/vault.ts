@@ -25,7 +25,7 @@ async function key(env: Env) {
 }
 
 interface Identity {
-  provider: Provider;
+  provider: Provider | "google-session" | "google-prompt";
   mailbox: string;
 }
 function params({ provider, mailbox }: Identity, iv: Uint8Array<ArrayBuffer>) {

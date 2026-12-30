@@ -8,6 +8,7 @@ import { type ConsoleApi, describe } from "../api";
 import type { Agent, Mailbox } from "../../../packages/core/contracts";
 import {
   imapDomains,
+  workspaceDomain,
   providerOrder,
   type MailSource,
   type Provider,
@@ -88,6 +89,8 @@ export function ConnectMailbox({
   const controller = useRef<AbortController>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const mailbox = value.trim().toLowerCase();
+  const domain = provider === "gmail" ? workspaceDomain(mailbox) : undefined;
+  const [internal, certify] = useState(false);
   const exists = boxes.some((b) => b.address === mailbox);
   const connected =
     !reconnect && overview.sources.some((c) => c.mailbox === mailbox);
@@ -127,6 +130,7 @@ export function ConnectMailbox({
         {
           mailbox,
           provider,
+          ...(internal && domain ? { internalDomain: domain } : {}),
           ...auth,
           days: Number(fields.get("days")),
           existing: exists,
@@ -162,6 +166,7 @@ export function ConnectMailbox({
             disabled={!!busy}
             choose={(p) => {
               choose(p);
+              certify(false);
               fail("");
               setAddress("");
             }}
@@ -205,6 +210,7 @@ export function ConnectMailbox({
             disabled={!!busy || !configured}
             onChange={(e) => {
               setAddress(e.target.value);
+              certify(false);
               fail("");
             }}
           />
@@ -213,6 +219,29 @@ export function ConnectMailbox({
           <small role="alert">
             {ui.validDomains(providerName(provider, ui), ui.list(domains))}
           </small>
+        )}
+        {provider === "gmail" && (
+          <>
+            <p className="notice">
+              {internal && domain ? ui.googleInternal : ui.googleHuman}
+            </p>
+            {domain && (
+              <label className="confirm-source">
+                <input
+                  type="checkbox"
+                  disabled={!!busy || !configured}
+                  checked={internal}
+                  onChange={(e) => certify(e.target.checked)}
+                />
+                <span>
+                  {ui.googleAttest} <bdi>{domain}</bdi>
+                  <br />
+                  <small>{ui.googleRecheck}</small>
+                </span>
+              </label>
+            )}
+            <small>{ui.googleTesting}</small>
+          </>
         )}
         {!oauth && (
           <label key={provider}>
@@ -264,6 +293,7 @@ export function ConnectMailbox({
               <span>
                 {ui.mergeNotice}{" "}
                 {grants.length > 0 &&
+                  (provider !== "gmail" || internal) &&
                   " " + ui.grantedTo(ui.list(grants.map((a) => a.name)))}
               </span>
             </label>

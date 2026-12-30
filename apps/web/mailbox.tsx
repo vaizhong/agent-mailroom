@@ -321,6 +321,9 @@ export function MailboxView({
           filter={filter}
         />
         <div className="mail-list" ref={list} aria-busy={busy}>
+          {folder === "unanswered" && (
+            <p className="unanswered-tip">{ui.unansweredTip}</p>
+          )}
           {(q || label) && page && (
             <div className="search-summary" role="status">
               <span>

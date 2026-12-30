@@ -189,6 +189,19 @@ export function Diagnostics({
                   )}
                 </>
               )}
+              {provider === "gmail" && (
+                <>
+                  <Check
+                    title={ui.googlePilot}
+                    pass={health.googleMcpReady && callbackOK}
+                  >
+                    {health.googleMcpReady && callbackOK
+                      ? ui.googleReady
+                      : ui.googleSetup}
+                  </Check>
+                  <Check title="Gmail OAuth">{ui.googleTesting}</Check>
+                </>
+              )}
               <Scheduler health={health} />
               {source && (
                 <>

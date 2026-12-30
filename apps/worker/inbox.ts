@@ -85,15 +85,23 @@ async function detail(
   const limit = integer(params.get("limit"), 12000, 1, 50000);
   const row = await db
     .prepare(
-      `SELECT ${columns},(reply_address IS NOT NULL AND internet_id IS NOT NULL) replyable,substr(${column},?,?) content,length(${column}) total
+      `SELECT ${columns},body_conflict,(reply_address IS NOT NULL AND internet_id IS NOT NULL) replyable,substr(${column},?,?) content,length(${column}) total
     FROM messages WHERE mailbox=? AND id=?`,
     )
     .bind(offset + 1, limit, mailbox, id)
-    .first<Summary & { replyable: number; content: string; total: number }>();
+    .first<
+      Summary & {
+        replyable: number;
+        body_conflict: number;
+        content: string;
+        total: number;
+      }
+    >();
   if (!row) throw new Problem(404, "Message not found");
-  const { total, replyable, ...data } = row;
+  const { total, replyable, body_conflict, ...data } = row;
   return {
     ...data,
+    bodyConflict: !!body_conflict,
     canReply: Boolean(replyable),
     ...(attachments ? { attachments: await files(db, id) } : {}),
     format,
@@ -112,18 +120,25 @@ export async function inbox(
     const where =
       actor.scope === "admin"
         ? ""
-        : " WHERE b.address IN (SELECT mailbox FROM grants WHERE agent=?)";
+        : " WHERE b.address IN (SELECT mailbox FROM agent_grants WHERE agent=?)";
     const query = db.prepare(
       `SELECT b.address,b.label,
+      EXISTS(SELECT 1 FROM manual_google mg WHERE mg.mailbox=b.address) restricted,
+      (SELECT count(*) FROM messages WHERE mailbox=b.address AND google_copy=2) legacy,
       (SELECT count(*) FROM messages WHERE mailbox=b.address) count,
       (SELECT max(received) FROM messages WHERE mailbox=b.address) latest
       FROM mailboxes b` +
         where +
         " ORDER BY b.address",
     );
-    return (
-      await (actor.scope === "admin" ? query : query.bind(actor.id)).all()
-    ).results;
+    const rows = await (
+      actor.scope === "admin" ? query : query.bind(actor.id)
+    ).all();
+    return rows.results.map(({ restricted, legacy, ...box }) => ({
+      ...box,
+      ...(restricted ? { agentRestricted: true } : {}),
+      ...(legacy && actor.scope === "admin" ? { legacyGoogle: legacy } : {}),
+    }));
   }
   const match = path.match(
     /^\/messages(?:\/([a-f0-9]{64})(?:\/attachments\/([1-9]\d?))?)?$/,
@@ -134,7 +149,7 @@ export async function inbox(
     part = match[2];
   if (actor.scope !== "admin") {
     const grant = await db
-      .prepare("SELECT 1 FROM grants WHERE mailbox=? AND agent=?")
+      .prepare("SELECT 1 FROM agent_grants WHERE mailbox=? AND agent=?")
       .bind(mailbox, actor.id)
       .first();
     if (

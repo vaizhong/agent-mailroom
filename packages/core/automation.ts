@@ -88,6 +88,7 @@ export type FlowState =
   | "unavailable"
   | "review";
 export type SkipReason =
+  | "conflict"
   | "imported"
   | "automatic"
   | "address"

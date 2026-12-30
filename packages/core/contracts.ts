@@ -3,6 +3,8 @@ export type * from "./outbox";
 export type * from "./tasks";
 export type * from "./automation";
 export interface Mailbox {
+  agentRestricted?: boolean;
+  legacyGoogle?: number;
   address: string;
   label: string;
   count: number;
@@ -41,6 +43,7 @@ export interface Page {
 }
 export type Format = "markdown" | "text";
 export interface Message extends Summary {
+  bodyConflict: boolean;
   canReply: boolean;
   attachments?: FileInfo[];
   format: Format;

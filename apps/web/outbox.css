@@ -75,6 +75,7 @@
   background: #e4f6ef;
 }
 .draft-state.failed,
+.draft-state.needs-review,
 .draft-state.unknown,
 .draft-state.rejected {
   color: #96380c;

@@ -192,7 +192,7 @@ export async function tasks(
     !actor.tasks ||
     (actor.scope !== "admin" &&
       !(await db
-        .prepare("SELECT 1 FROM grants WHERE agent=? AND mailbox=?")
+        .prepare("SELECT 1 FROM agent_grants WHERE agent=? AND mailbox=?")
         .bind(actor.id, mailbox)
         .first()))
   )

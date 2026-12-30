@@ -1,4 +1,5 @@
 import { manageSources } from "./sources/manage";
+import { google } from "./google";
 import { settings } from "./settings";
 import { automation } from "./automation/settings";
 import {
@@ -27,6 +28,7 @@ export async function manage(
 ) {
   if (actor.scope !== "admin") throw new Problem(403, "Admin access required");
   const db = env.DB;
+  if (path.startsWith("/admin/google/")) return google(env, request, path);
   if (path === "/admin/sources" || path.startsWith("/admin/sources/"))
     return manageSources(env, request, path, ctx);
   if (path === "/admin/automation" || path.startsWith("/admin/automation/"))
@@ -45,7 +47,7 @@ export async function manage(
     const { results } = await db
       .prepare(
         `SELECT a.id,a.name,a.scope,a.tasks,a.attachments,a.outbound,a.created,a.expires,a.revoked,
-      json_group_array(g.mailbox) mailboxes FROM agents a JOIN grants g ON g.agent=a.id GROUP BY a.id ORDER BY a.created DESC`,
+      json_group_array(g.mailbox) FILTER(WHERE g.mailbox IS NOT NULL) mailboxes FROM agents a LEFT JOIN grants g ON g.agent=a.id GROUP BY a.id ORDER BY a.created DESC`,
       )
       .all<
         Omit<Agent, "mailboxes" | "attachments" | "tasks"> & {
@@ -120,11 +122,12 @@ export async function manage(
     const boxes = Array.from(new Set(mailboxes.map(addressOf)));
     const known = await db
       .prepare(
-        "SELECT count(*) n FROM mailboxes WHERE address IN (SELECT value FROM json_each(?))",
+        "SELECT count(*) n FROM mailboxes WHERE address IN (SELECT value FROM json_each(?)) AND address NOT IN (SELECT mailbox FROM manual_google)",
       )
       .bind(JSON.stringify(boxes))
       .first<number>("n");
-    if (known !== boxes.length) throw new Problem(400, "Unknown mailbox");
+    if (known !== boxes.length)
+      throw new Problem(400, "Unknown or restricted mailbox");
     const id = crypto.randomUUID();
     const key =
       "am_" +

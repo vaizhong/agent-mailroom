@@ -59,6 +59,11 @@ export function Row({
             {item.preview || ui.noPreview}
           </span>
           <span className="chips">
+            {item.bodyConflict && (
+              <small className="waiting" title={ui.bodyConflict}>
+                {ui.reviewNeeded}
+              </small>
+            )}
             {account && (
               <small
                 className="source-address"

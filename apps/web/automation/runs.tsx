@@ -14,6 +14,7 @@ import { Modal } from "../forms";
 import { labels } from "../outbox";
 
 const skipped: Record<SkipReason, TextKey> = {
+  conflict: "skipConflict",
   imported: "skipImported",
   automatic: "skipAutomatic",
   address: "skipAddress",

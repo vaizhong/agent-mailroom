@@ -480,6 +480,95 @@ export const en = {
   rulesEmpty:
     "For example, star delivery issues, assign them to logistics and hand them to support after a delay.",
   firstRuleCreate: "Create first rule",
+  skipConflict: "Conflicting message versions",
+  reviewNeeded: "Review changes",
+  reviewBlocked:
+    "Another reply is in transit or its status is unknown. Check the provider before proceeding.",
+  reviewStale:
+    "The conversation or task changed. Review it, explain your decision and save a new version before approval.",
+  reviewReloaded:
+    "The latest review is shown below. Check any unsaved edits against it.",
+  latestInbound: "New arrival",
+  bodyConflict:
+    "The plain text and HTML versions differ. Check both before replying. Automatic replies are paused for this message.",
+  outsideReply: "Replied elsewhere",
+  recordOutside: "Record external reply",
+  outsideHelp:
+    "This records your reply to this message and pauses pending approvals. No email will be sent.",
+  editBody: "Edit reply",
+  editNote: "Reason for this version",
+  versionHistory: "Version history",
+  compareEdit: "Changes",
+  unchangedText: "Text unchanged",
+  keptRecipient:
+    "Only the body can change. Saving a version does not send email.",
+  saveVersion: "Save new version",
+  versionSaved: "Version saved. Review it before sending.",
+  actualRecipient: "I verified the destination",
+  acceptedNote:
+    "Resend accepted this message. Delivery to the recipient is unconfirmed.",
+  discardEdit: "Discard edits",
+  lockedReply:
+    "The sender or reply address differs. This draft keeps its original recipient.",
+  lastReply: "Prior reply",
+  mailReadOnly:
+    "This address cannot send here. A connected inbox is read-only. No other sender will be used.",
+  reviewedVersion: "Approved version",
+  beforeEdit: "Previous text",
+  googlePilot: "Gmail · temporary access",
+  googlePurpose:
+    "Search Gmail using Google’s official MCP service. Nothing is imported into this inbox. Close this panel or wait 15 minutes to clear the session.",
+  googleSetup:
+    "Use a separate Google web client for AI agents. Enable Gmail API and Gmail MCP, then configure these server variables.",
+  googleDocs: "Google setup guide",
+  googleDraftOpt: "Allow reply drafts in Gmail",
+  newReplyAddress: "Reply address on the latest message",
+  googleDraftAccess:
+    "Mailroom checks draft metadata before creating a draft. Review and send it in Gmail. No sending permission is requested.",
+  googleCheckDrafts:
+    "There may already be a draft, or Google could not show the full list. Check Drafts in Gmail before continuing.",
+  googleStart: "Continue with Google",
+  googleEnd: "End session",
+  googleSearchHint: "Search Gmail, e.g. subject:order",
+  googleFind: "Search Gmail",
+  googleEmpty: "No matching conversations",
+  googleResults: "Search results",
+  googleDraft: "Create Gmail draft",
+  googleSaved:
+    "Draft created. Open Gmail to review the recipients and send it.",
+  googleLocked:
+    "This thread needs review in Gmail. It may have a later reply, a draft or conflicting content.",
+  googleStale: "This thread or approval has changed. Open the thread again.",
+  googleExpired: "Session ended. Authorize again to continue.",
+  googleDenied: "Google access was declined. The operation stopped.",
+  googleOutcome:
+    "The result is unconfirmed. Check Drafts in Gmail before trying again.",
+  googleApproval: "Google requests approval",
+  googleHuman:
+    "Gmail sync is for manual review only. Agent access and automated routing are disabled.",
+  googleAttest:
+    "Our Workspace administrator has certified this project for Google’s internal-use exception. Data stays within our organization.",
+  googleInternal: "Workspace · internal agents",
+  googleTesting:
+    "External OAuth apps in Testing may need authorization again after 7 days.",
+  googlePurge:
+    "Remove the connection and its imported Gmail messages, attachments, related tasks, replies and version history from Mailroom. Mail in Gmail is unchanged. This cannot be undone.",
+  googleRemoved: "Gmail disconnected and imported copies removed.",
+  googleLegacy:
+    "I checked the pre-upgrade imports listed here. Their independent origin cannot be verified, and they will be removed.",
+  googleRemoveAccess:
+    "This also removes Agent grants and the default assignment for this address.",
+  googleHistory: "Remove Gmail imports",
+  googleRecheck:
+    "Confirm this setting again after reauthorization. Self-hosting alone does not qualify.",
+  markOutside: "Mark as replied elsewhere",
+  reviewText: "Outgoing message",
+  bodySent: "Message body",
+  unanswered: "Unanswered",
+  unansweredTip:
+    "Only replies accepted here or recorded manually count. Check uncertain sends before retrying.",
+  googleReady:
+    "Separate Google MCP client configured. Test sign-in and a search in Temporary access.",
   skipImported: "Read-only mailbox import",
   skipAutomatic: "Automated mail or mailing list",
   skipAddress: "Envelope or message addresses differ",

@@ -9,6 +9,7 @@ import {
   retryWindow,
 } from "./drafts";
 import { finishDelivery } from "./delivery";
+import { claimReceipt, freshReply, reviewDetails, revise } from "./review";
 
 export async function outbox(
   env: Env,
@@ -32,12 +33,12 @@ export async function outbox(
     throw new Problem(405, "Unsupported operation");
   }
   const match = route.match(
-    /^\/outbox\/([a-f0-9-]{36})(?:\/(approve|reject|cancel|retry))?$/,
+    /^\/outbox\/([a-f0-9-]{36})(?:\/(approve|reject|cancel|retry|revise))?$/,
   );
   if (!match) throw new Problem(404, "Unknown draft");
   const [, id, action] = match;
   if (!action && request.method === "GET")
-    return present(env, await lookup(env, actor, id));
+    return reviewDetails(env, actor, await lookup(env, actor, id));
   if (!action || request.method !== "POST")
     throw new Problem(405, "Unsupported operation");
   if ((action === "cancel") === admin)
@@ -53,6 +54,7 @@ export async function outbox(
     (retry ? !draft.retryable : row.state !== "pending")
   )
     throw new Problem(409, "Review is stale or not actionable");
+  if (action === "revise") return revise(env, actor, row, data);
   const sending = action === "approve" || retry;
   if (sending && (draft.mode === "disabled" || data.mode !== draft.mode))
     throw new Problem(409, "Review the current delivery mode");
@@ -61,11 +63,14 @@ export async function outbox(
       (key) =>
         ![
           "revision",
+          ...(sending && draft.confirmRecipient ? ["confirmedTo"] : []),
           ...(sending ? ["mode"] : action === "reject" ? ["reason"] : []),
         ].includes(key),
     )
   )
     throw new Problem(400, "A decision cannot modify the message");
+  if (sending && draft.confirmRecipient && data.confirmedTo !== draft.to)
+    throw new Problem(409, "Confirm the actual reply address");
   let reason: string | null = null;
   if (action === "reject") {
     if (
@@ -89,17 +94,20 @@ export async function outbox(
   const claim = db
     .prepare(
       `UPDATE outbox AS o SET updated=?1,revision=?2,state=?3,reason=?4,
+ approved_revision=CASE WHEN ?3='sending' THEN coalesce(approved_revision,revision) ELSE approved_revision END,
  approved=CASE WHEN ?3='sending' THEN coalesce(approved,?1) ELSE approved END
  WHERE id=?5 AND revision=?6 AND ${valid}
+ ${sending ? "AND " + freshReply : ""}
  AND EXISTS(SELECT 1 FROM agents a WHERE a.id=o.agent AND ${active})`,
     )
     .bind(now, rev, state, reason, id, row.revision);
   const [changed] = await db.batch([
     claim,
+    ...(sending && row.parent ? [claimReceipt(db, id, rev, now)] : []),
     event(db, actor, "outbox." + action, id, rev, now),
   ]);
   if (!changed.meta.changes)
-    throw new Problem(409, "Already handled or permission changed");
+    throw new Problem(409, "Conversation, approval or permission changed");
   if (sending) await finishDelivery(env, actor, row, rev);
-  return present(env, await lookup(env, actor, id));
+  return reviewDetails(env, actor, await lookup(env, actor, id));
 }

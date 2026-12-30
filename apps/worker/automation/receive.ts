@@ -34,6 +34,7 @@ function suppressed(
   rule: AutomationRule,
   { mailbox, from, mail }: Arrival,
 ): SkipReason | null {
+  if (mail.bodyConflict) return "conflict";
   if (autoReplyMode(env, mailbox) !== rule.reply!.mode) return "mode";
   const target = rule.match.sender!;
   const fields = mail.headers;
@@ -96,7 +97,7 @@ export function applyAutomation(
   const rule = matchRule(rules, {
     sender: mail.sender,
     subject: mail.subject,
-    body: mail.plain,
+    body: mail.ruleBody,
   });
   if (!rule) return;
   const db = env.DB;
@@ -119,6 +120,7 @@ export function applyAutomation(
         ?10,?11,?12,${reply ? suppression : "NULL"}
       FROM messages m JOIN automation_settings s ON s.mailbox=m.mailbox
       WHERE changes()>0 AND m.id=?3 AND m.mailbox=?2 AND s.enabled=1 AND s.revision=?13
+        AND NOT EXISTS(SELECT 1 FROM manual_google WHERE mailbox=?2)
       ON CONFLICT(message) DO NOTHING`,
       )
       .bind(

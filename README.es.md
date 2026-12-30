@@ -6,6 +6,12 @@ Reúne Gmail, Outlook, QQ Mail, NetEase 163 y las cuentas de tu dominio en una b
 
 ![Bandeja unificada con el buzón de origen y el agente responsable](apps/site/assets/screens/es/mailbox.png)
 
+## V2.6 · Colaboración por correo (versión candidata)
+
+Ejecuta `node setup.mjs demo:trusted`, abre [la demo local](http://127.0.0.1:8826/) e inicia sesión con `.mailroom/preview-v26/admin-token`. Revisa el pedido 4111. Compara el último mensaje con el borrador, corrige el texto y consulta los cambios antes de aprobarlo. El envío es simulado. Puedes filtrar las conversaciones pendientes de respuesta y registrar las respuestas enviadas desde otro cliente.
+
+Haz una copia de seguridad de D1 y prueba las migraciones 0010 y 0011 en una copia de V2.5. Gmail se limita por defecto al uso humano, incluso para agentes autorizados previamente. El acceso temporal usa otro cliente de Google MCP y permite crear borradores con autorización adicional. El envío se realiza en Gmail. [Guía de revisión](docs/trusted-collaboration.md) · [Configuración de Google](docs/google.md)
+
 ## Probar la demo
 
 Instala Git y Node.js 22.18 o una versión posterior. Ejecuta estos comandos en una terminal. La primera vez se instalarán también las dependencias del proyecto.

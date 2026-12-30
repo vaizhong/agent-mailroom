@@ -205,6 +205,12 @@
 .mail-list > [role="alert"] {
   margin-inline: 14px;
 }
+.mail-list .unanswered-tip {
+  margin: 3px 12px 10px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
 .search-summary {
   min-height: 36px;
   display: flex;

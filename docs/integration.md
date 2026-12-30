@@ -1,5 +1,7 @@
 # Agent 接入参考
 
+V2.6 中，`message_read` 返回的 `bodyConflict=true` 表示纯文本与 HTML 内容有差异。保留两种投影，交给人工判断。遇到同会话新来信、已有待审批或 409 冲突，应重读上下文，避免另建草稿重复发信。真实收件人由服务端确定。详见[审批与版本记录](trusted-collaboration.md)。[人工使用的 Gmail 地址](google.md)不会出现在 Agent 的邮箱列表里。
+
 V2.4 的[邮箱接入和统一收件箱](sources.md)由管理员管理。Agent 用 `mailbox_list` 查看授权地址，按具体地址调用 `task_list` 和 `message_read`。任务分派不会新增邮箱授权。历史邮件批量导入时，`message_list` 游标按照写入顺序推进，展示原收信时间请读取 `received`。
 
 V2.3 的[自动化规则](automation.md)仅允许管理员配置。Agent 用 `task_list` 的 `mine` 或 `reminded` 查看分派及到期任务。若 `flow="waiting"` 且有 `nextOwner`、无 `due`，`task_complete` 会提交当前步骤并交接，请核对返回的任务状态。

@@ -1,0 +1,92 @@
+dialog:has(.google-panel) {
+  width: min(600px, 94vw);
+}
+.google-panel,
+.google-panel .stack {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.google-panel p,
+.google-panel article div,
+.google-match {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.google-panel .google-check,
+.google-account,
+.google-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.google-panel .google-check input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.google-panel a {
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.google-panel a svg {
+  width: 15px;
+  height: 15px;
+}
+.google-panel textarea {
+  width: 100%;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.6;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px;
+}
+.google-account {
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+}
+.google-search input {
+  flex: 1;
+  min-width: 0;
+}
+.google-panel article,
+.google-prompt {
+  padding: 14px;
+  border-radius: 9px;
+  background: #f5f8fc;
+}
+.google-panel article div,
+.google-prompt > div {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+.google-panel h4 {
+  font-size: 16px;
+  margin: 6px 0;
+}
+.google-panel .google-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  text-align: start;
+}
+.google-match small,
+.google-match span {
+  color: var(--muted);
+}
+.google-match span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.google-prompt .source-entry {
+  justify-content: end;
+}

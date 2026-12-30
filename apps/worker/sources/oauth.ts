@@ -4,6 +4,12 @@ import { batchSize, SyncFailure } from "./protocol";
 
 export const gmailBase = "https://gmail.googleapis.com/gmail/v1/users/me";
 export const graphBase = "https://graph.microsoft.com/v1.0/me";
+export function googleClient(env: Env) {
+  const id = env.GOOGLE_MCP_CLIENT_ID;
+  if (id && id !== env.GOOGLE_CLIENT_ID && env.GOOGLE_MCP_CLIENT_SECRET)
+    return id;
+}
+
 export function clients(env: Env) {
   return {
     gmail: env.GOOGLE_CLIENT_SECRET ? env.GOOGLE_CLIENT_ID : undefined,

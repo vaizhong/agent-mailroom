@@ -7,6 +7,7 @@ import { Mailroom } from "../dist/sdk.mjs";
 const path = "admin/sources/diagnostics";
 const box = "primary+qa@example.test";
 const credentials = {
+  internalDomain: "example.test",
   provider: "gmail",
   verifier: "v".repeat(64),
   code: "local-test-code",

@@ -22,6 +22,7 @@ export const sourceErrors = {
 } as const;
 export type SyncError = keyof typeof sourceErrors;
 export interface MailSource {
+  googleInternal?: boolean;
   mailbox: string;
   provider: Provider;
   paused: boolean;
@@ -38,6 +39,7 @@ export interface MailSource {
   skipped: number;
 }
 export interface SourceOverview {
+  googleMcp?: string;
   callback: string | null;
   enabled: boolean;
   demo: boolean;
@@ -46,6 +48,7 @@ export interface SourceOverview {
   owners: Record<string, string>;
 }
 export interface SourceDiagnostics {
+  googleMcpReady: boolean;
   demo: boolean;
   key: "missing" | "invalid" | "ready";
   callback: string | null;
@@ -57,3 +60,10 @@ export type SourceCheck =
   | { ok: true; checkedAt: number }
   | { ok: false; error: SyncError };
 export const unified = "*";
+
+export function workspaceDomain(mailbox: string) {
+  const domain = mailbox.split("@")[1]?.toLowerCase();
+  return domain && !["gmail.com", "googlemail.com"].includes(domain)
+    ? domain
+    : undefined;
+}

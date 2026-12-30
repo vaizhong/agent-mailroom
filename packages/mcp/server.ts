@@ -81,7 +81,7 @@ export function createServer(
       "message_read",
       {
         description:
-          "Read a bounded Markdown or plain-text segment. Resume at nextOffset. When authorized, attachments lists available parts. " +
+          "Read a bounded Markdown or plain-text segment. Resume at nextOffset. When bodyConflict is true, flag both versions for human review. When authorized, attachments lists available parts. " +
           instructions,
         annotations: hints,
         inputSchema: {

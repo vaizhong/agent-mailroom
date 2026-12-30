@@ -8,6 +8,7 @@ import {
   ListFilter,
   MessagesSquare,
   PenLine,
+  MailQuestion,
   Send,
   Tag,
 } from "lucide-react";
@@ -19,6 +20,7 @@ const main = [
   ["starred", "starred"],
 ] as const;
 const other = [
+  ["unanswered", "unanswered", MailQuestion],
   ["tasks", "hasTask", ListChecks],
   ["pending", "pending", PenLine],
   ["sent", "sent", Send],
@@ -83,7 +85,13 @@ export function Folders({
         <button
           className="filter-trigger"
           aria-label={current ? ui[current[1]] : label ? ui.labels : ui.filters}
-          title={current ? ui[current[1]] : label || ui.filters}
+          title={
+            current && current[0] === "unanswered"
+              ? ui.unansweredTip
+              : current
+                ? ui[current[1]]
+                : label || ui.filters
+          }
           ref={trigger}
           aria-expanded={open}
           aria-controls="mail-filters"

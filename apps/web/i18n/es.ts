@@ -493,6 +493,95 @@ export const es: Messages = {
   rulesEmpty:
     "Por ejemplo, destaca incidencias de entrega, asígnalas a logística y transfiérelas a soporte tras un plazo.",
   firstRuleCreate: "Crear primera regla",
+  skipConflict: "El contenido de las versiones difiere",
+  reviewNeeded: "Revisar cambios",
+  reviewBlocked:
+    "Hay otra respuesta en curso o sin confirmar. Consulta el estado con el proveedor.",
+  reviewStale:
+    "Cambió la conversación o la tarea. Revísala, explica tu decisión y guarda una nueva versión antes de aprobar.",
+  reviewReloaded:
+    "Se cargó la versión más reciente. Compárala con los cambios sin guardar.",
+  latestInbound: "Mensaje posterior",
+  bodyConflict:
+    "Las versiones de texto y HTML difieren. Comprueba ambas antes de responder. Se suspendió la respuesta automática de este mensaje.",
+  outsideReply: "Respondido fuera",
+  recordOutside: "Registrar respuesta",
+  outsideHelp:
+    "Registra la respuesta a este mensaje y pausa las aprobaciones pendientes. No se enviará ningún correo.",
+  editBody: "Editar texto",
+  editNote: "Motivo de la revisión",
+  versionHistory: "Historial de versiones",
+  compareEdit: "Cambios",
+  unchangedText: "Sin cambios en el texto",
+  keptRecipient:
+    "Solo puedes editar el texto. Guardar una versión no envía el correo.",
+  saveVersion: "Guardar versión",
+  versionSaved: "Versión guardada. Revísala antes de enviar.",
+  actualRecipient: "He verificado el destinatario",
+  acceptedNote:
+    "Resend aceptó el mensaje. La entrega al destinatario sigue sin confirmarse.",
+  discardEdit: "Descartar cambios",
+  lockedReply:
+    "El remitente o la dirección de respuesta difiere. Se mantiene el destinatario original.",
+  lastReply: "Respuesta anterior",
+  mailReadOnly:
+    "No se puede enviar desde esta dirección. Los buzones conectados son de solo lectura. No se usará otra dirección.",
+  reviewedVersion: "Versión aprobada",
+  beforeEdit: "Texto anterior",
+  googlePilot: "Acceso temporal a Gmail",
+  googlePurpose:
+    "Busca en Gmail mediante el MCP oficial de Google. No se importa nada a esta bandeja. La sesión se borra al cerrar el panel o tras 15 minutos.",
+  googleSetup:
+    "Usa un cliente web de Google distinto para agentes de IA. Activa Gmail API y Gmail MCP y configura estas variables en el servidor.",
+  googleDocs: "Guía de Google",
+  googleDraftOpt: "Permitir borradores de respuesta en Gmail",
+  newReplyAddress: "Dirección de respuesta del último mensaje",
+  googleDraftAccess:
+    "Antes de crear un borrador se comprueba la lista de borradores de Gmail. Revísalo y envíalo en Gmail. No se solicita permiso de envío.",
+  googleCheckDrafts:
+    "Ya puede haber un borrador o no se pudo comprobar la lista completa. Revisa los borradores en Gmail.",
+  googleStart: "Continuar con Google",
+  googleEnd: "Cerrar sesión",
+  googleSearchHint: "Buscar en Gmail, p. ej. subject:pedido",
+  googleFind: "Buscar en Gmail",
+  googleEmpty: "No hay conversaciones que coincidan",
+  googleResults: "Volver a los resultados",
+  googleDraft: "Crear borrador en Gmail",
+  googleSaved:
+    "Borrador creado. Revisa los destinatarios y envíalo desde Gmail.",
+  googleLocked:
+    "Puede haber una respuesta, un borrador o contenido contradictorio. Revísalo en Gmail.",
+  googleStale: "Cambió la conversación o la autorización. Vuelve a abrirla.",
+  googleExpired: "Terminó la sesión. Vuelve a autorizar el acceso.",
+  googleDenied: "Se denegó el acceso a Google. La operación se detuvo.",
+  googleOutcome:
+    "Resultado sin confirmar. Revisa los borradores de Gmail antes de volver a intentarlo.",
+  googleApproval: "Google solicita autorización",
+  googleHuman:
+    "La sincronización de Gmail es solo para revisión manual. Se desactivan el acceso de agentes y la asignación automática.",
+  googleAttest:
+    "El administrador de Workspace ha certificado en Google la excepción de uso interno para este proyecto. Los datos se procesan solo en nuestra organización.",
+  googleInternal: "Workspace · agentes internos",
+  googleTesting:
+    "Las aplicaciones OAuth externas en pruebas pueden requerir otra autorización a los 7 días.",
+  googlePurge:
+    "Se elimina la conexión junto con los mensajes importados de Gmail, adjuntos, tareas, respuestas e historial de versiones de Mailroom. Gmail conserva los originales. Es irreversible.",
+  googleRemoved: "Gmail desconectado y copias importadas eliminadas.",
+  googleLegacy:
+    "He revisado las importaciones anteriores indicadas. No se puede verificar su origen independiente y se eliminarán.",
+  googleRemoveAccess:
+    "También se revocan los permisos de agentes y la asignación predeterminada de esta dirección.",
+  googleHistory: "Eliminar importaciones de Gmail",
+  googleRecheck:
+    "Confírmalo de nuevo al volver a autorizar. El alojamiento propio no basta.",
+  markOutside: "Marcar como respondido fuera",
+  reviewText: "Texto de salida",
+  bodySent: "Cuerpo del mensaje",
+  unanswered: "Sin responder",
+  unansweredTip:
+    "Solo cuentan las respuestas aceptadas aquí o registradas a mano. Comprueba los envíos sin confirmar.",
+  googleReady:
+    "Cliente de Google MCP independiente configurado. Prueba el acceso y la búsqueda desde Acceso temporal.",
   skipImported: "Importación de solo lectura",
   skipAutomatic: "Correo automático o lista de distribución",
   skipAddress: "Las direcciones del sobre o del mensaje no coinciden",

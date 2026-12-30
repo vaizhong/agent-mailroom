@@ -140,6 +140,23 @@ test("pending, approvals, simulated sent and Agent scope", async () => {
     draft.id,
   );
   assert.equal((await author.thread({ mailbox, id: root })).items.length, 3);
+  const path = "admin/outbox/" + draft.id;
+  const { context } = await api.request(path);
+  assert.equal(context.stale, true);
+  await post(
+    path + "/approve",
+    { revision: draft.revision, mode: "demo" },
+    409,
+  );
+  draft = await post(path + "/revise", {
+    revision: draft.revision,
+    text: draft.text,
+    reason: "Reviewed the three messages",
+    latest: context.latest,
+    receipt: context.receipt,
+    through: context.through,
+  });
+  assert.equal(draft.context.stale, false);
   await post("admin/outbox/" + draft.id + "/approve", {
     revision: draft.revision,
     mode: "demo",

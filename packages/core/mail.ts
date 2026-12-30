@@ -1,5 +1,6 @@
 import PostalMime, { addressParser } from "postal-mime";
 import { Parser } from "htmlparser2";
+import { selectContent } from "./content";
 
 const breaks = new Set([
   "div",
@@ -37,11 +38,17 @@ const marks: Record<string, string> = {
 // treat every subject, address, link and body as untrusted sender input.
 export function convertHtml(input: string) {
   const text: string[] = [],
+    current: string[] = [],
     md: string[] = [],
     links: string[] = [];
   let hidden = 0;
-  const add = (value: string) => {
+  let quoted = 0;
+  const visible = (value: string) => {
     text.push(value);
+    if (!quoted) current.push(value);
+  };
+  const add = (value: string) => {
+    visible(value);
     md.push(value);
   };
   new Parser({
@@ -50,11 +57,21 @@ export function convertHtml(input: string) {
         hidden ||
         skip.has(tag) ||
         attrs.hidden !== undefined ||
-        /(?:^|;)\s*display:\s*none/i.test(attrs.style ?? "")
+        /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(
+          attrs.style ?? "",
+        )
       ) {
         hidden++;
         return;
       }
+      if (
+        quoted ||
+        tag === "blockquote" ||
+        /(?:^|\s)(?:gmail_quote|yahoo_quoted|moz-cite-prefix)(?:\s|$)/i.test(
+          attrs.class ?? "",
+        )
+      )
+        quoted++;
       if (/^h[1-6]$/.test(tag)) {
         add("\n\n");
         md.push("#".repeat(Number(tag[1])) + " ");
@@ -82,12 +99,13 @@ export function convertHtml(input: string) {
         const href = links.pop();
         if (href) {
           md.push("](" + href + ")");
-          text.push(" [" + href + "]");
+          visible(" [" + href + "]");
         }
       }
       if (Object.hasOwn(marks, tag)) md.push(marks[tag]);
       if (tag === "td" || tag === "th") add("  ");
       if (breaks.has(tag) || /^h[1-6]$/.test(tag)) add("\n");
+      if (quoted) quoted--;
     },
   }).end(input);
   const compact = (parts: string[]) =>
@@ -96,7 +114,11 @@ export function convertHtml(input: string) {
       .replace(/[ \t]*\n[ \t]*/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
-  return { text: compact(text), markdown: compact(md) };
+  return {
+    text: compact(text),
+    markdown: compact(md),
+    current: compact(current),
+  };
 }
 
 function validId(value: string) {
@@ -134,8 +156,6 @@ export async function parseMail(
     count("message-id") === 1 && mail.messageId && validId(mail.messageId)
       ? mail.messageId
       : null;
-  const parts = convertHtml(mail.html ?? "");
-  const plain = mail.text?.trim() || parts.text;
   return {
     headers: mail.headers,
     attachments: mail.attachments,
@@ -146,7 +166,6 @@ export async function parseMail(
       : null,
     sender: (mail.from?.address || envelopeFrom).slice(0, 320),
     subject: (mail.subject?.trim() || "(no subject)").slice(0, 500),
-    plain,
-    markdown: parts.markdown || plain,
+    ...selectContent(mail.text ?? "", convertHtml(mail.html ?? "")),
   };
 }

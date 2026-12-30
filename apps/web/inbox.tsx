@@ -1,5 +1,5 @@
 import { useCopy, useFeedback } from "./i18n";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { Message, Draft } from "../../packages/core/contracts";
 import { Attachments } from "./attachments";
 import { ConsoleApi, describe } from "./api";
@@ -10,7 +10,8 @@ export function Incoming({
   mailbox,
   id,
   header = false,
-}: Source & { header?: boolean }) {
+  children,
+}: Source & { header?: boolean; children?: ReactNode }) {
   const ui = useCopy();
   const [message, set] = useState<Message>();
   const [error, fail] = useFeedback();
@@ -72,6 +73,7 @@ export function Incoming({
               {ui.readMore}
             </button>
           )}
+          {children}
         </>
       ) : (
         !error && ui.loading

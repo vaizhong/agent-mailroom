@@ -19,6 +19,7 @@ async function expire(db: D1Database, row: Timer, now: number) {
       .prepare(
         `UPDATE tasks AS t SET updated=?1,revision=?4${handingOff ? ",owner=?5" : ""}
       WHERE t.message=?3 AND t.mailbox=?2 AND t.completed IS NULL
+        AND NOT EXISTS(SELECT 1 FROM manual_google WHERE mailbox=?2)
         AND EXISTS(SELECT 1 FROM automation_runs WHERE message=?3 AND flow='waiting' AND due<=?1)
         ${handingOff ? "AND ?5 IN (" + eligible + ") AND t.owner IS NOT ?5" : ""}
         AND ${noReview("?3", "?1")}`,
@@ -67,7 +68,8 @@ export async function runTimers(db: D1Database) {
   const { results } = await db
     .prepare(
       `SELECT message,mailbox,next_owner FROM automation_runs
-     WHERE flow='waiting' AND due<=? ORDER BY due,seq LIMIT 20`,
+     WHERE flow='waiting' AND due<=? AND mailbox NOT IN (SELECT mailbox FROM manual_google)
+     ORDER BY due,seq LIMIT 20`,
     )
     .bind(now)
     .all<Timer>();
