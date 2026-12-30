@@ -1,4 +1,18 @@
 export const googleMcpUrl = "https://gmailmcp.googleapis.com/mcp/v1";
+export const googleMcpVersion = "2026-07-28";
+// Streamable HTTP requires these values to match the JSON-RPC envelope.
+export function googleMcpHeaders(
+  request: { method: "tools/list" } | { method: "tools/call"; name: string },
+): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+    "MCP-Protocol-Version": googleMcpVersion,
+    "Mcp-Method": request.method,
+    ...(request.method === "tools/call" ? { "Mcp-Name": request.name } : {}),
+  };
+}
+
 export const googleReadScope = "https://www.googleapis.com/auth/gmail.readonly";
 export const googleDraftScope =
   "https://www.googleapis.com/auth/gmail.drafts.create";

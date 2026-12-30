@@ -209,6 +209,10 @@
               <p>{{importAnswer}}</p>
             </details>
             <details>
+              <summary>{{gmailQuestion}}<span></span></summary>
+              <p>{{gmailAnswer}}</p>
+            </details>
+            <details>
               <summary>{{model}}<span></span></summary>
               <p>{{modelAnswer}}</p>
             </details>
@@ -238,7 +242,7 @@
       <div class="wrap footer-inner">
         <a href="#home" class="brand"><img src="./assets/mark.svg" width="40" height="36" alt="">Agent Mailroom</a>
         <a href="https://github.com/vaizhong/agent-mailroom/blob/{{releaseTag}}/LICENSE" target="_blank" rel="noopener">Apache 2.0</a>
-        <a href="https://github.com/vaizhong/agent-mailroom/releases/tag/{{releaseTag}}" target="_blank" rel="noopener">{{release}}</a>
+        <a href="https://github.com/vaizhong/agent-mailroom/releases/tag/{{releaseTag}}" target="_blank" rel="noopener">{{releaseTag}} · {{release}}</a>
         <a href="https://github.com/vaizhong/agent-mailroom/issues" target="_blank" rel="noopener">{{issues}}</a>
         <a href="https://github.com/vaizhong/agent-mailroom" target="_blank" rel="noopener">GitHub<svg class="ic"><use href="#out"/></svg></a>
       </div>
@@ -257,9 +261,9 @@
           <div class="terminal-head">{{terminal}}<button class="copy" data-copied="{{copied}}" data-manual="{{copyManual}}" data-copy="quickstart" aria-label="{{copyCommands}}"><svg class="ic"><use href="#copy"/></svg><span>{{copy}}</span></button></div>
           <pre><code id="quickstart"><span>git clone https://github.com/vaizhong/agent-mailroom.git</span>
 <span>cd agent-mailroom</span>
-<span>node setup.mjs demo:unified</span></code></pre>
+<span>node setup.mjs demo:trusted</span></code></pre>
         </div>
-        <p>{{openDemo}} <a href="http://127.0.0.1:8804/" target="_blank" rel="noopener">{{localDemo}}</a> {{useToken}} <code>.mailroom/preview-v24/admin-token</code></p>
+        <p>{{openDemo}} <a href="http://127.0.0.1:8826/" target="_blank" rel="noopener">{{localDemo}}</a> {{useToken}} <code>.mailroom/preview-v26/admin-token</code></p>
         <p>{{sampleOnly}}</p>
       </div>
       <div id="cloud" hidden>

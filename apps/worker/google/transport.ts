@@ -1,5 +1,10 @@
 import { version } from "../../../package.json";
-import { googleMcpUrl, type GoogleResult } from "../../../packages/core/google";
+import {
+  googleMcpHeaders,
+  googleMcpUrl,
+  googleMcpVersion,
+  type GoogleResult,
+} from "../../../packages/core/google";
 import { Problem, type Env } from "../auth";
 import { seal, unseal } from "../sources/vault";
 
@@ -73,24 +78,24 @@ export async function call<T>(
   const { token, env, binding, previous, allow } = ctx;
   const prior = previous?.tool === name ? previous : undefined;
   const id = (prior?.round ?? 0) + 1;
+  const method = "tools/call";
   const res = await fetch(googleMcpUrl, {
     method: "POST",
     redirect: "manual",
     signal: AbortSignal.timeout(15000),
     headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
+      ...googleMcpHeaders({ method, name }),
       Authorization: "Bearer " + token,
     },
     body: JSON.stringify({
       jsonrpc: "2.0",
       id,
-      method: "tools/call",
+      method,
       params: {
         name,
         arguments: args,
         _meta: {
-          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/protocolVersion": googleMcpVersion,
           "io.modelcontextprotocol/clientInfo": {
             name: "Agent Mailroom",
             version,

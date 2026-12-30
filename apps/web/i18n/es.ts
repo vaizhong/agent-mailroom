@@ -541,6 +541,9 @@ export const es: Messages = {
   googleCheckDrafts:
     "Ya puede haber un borrador o no se pudo comprobar la lista completa. Revisa los borradores en Gmail.",
   googleStart: "Continuar con Google",
+  googleWaiting:
+    "Revisa la cuenta y los permisos en la ventana de Google. Volverás aquí automáticamente. Si la cerraste, cancela la espera y vuelve a intentarlo.",
+  googleCancelWait: "Cancelar la espera",
   googleEnd: "Cerrar sesión",
   googleSearchHint: "Buscar en Gmail, p. ej. subject:pedido",
   googleFind: "Buscar en Gmail",
@@ -791,7 +794,7 @@ export const es: Messages = {
   retryLater:
     "Espera a que termine el límite del proveedor antes de reintentar.",
   sourceIntro:
-    "Conecta Gmail, Outlook, QQ Mail o NetEase 163 y asigna un agente a cada buzón.",
+    "Gestiona Gmail, Outlook, QQ Mail y NetEase 163. Por defecto, los agentes no tienen acceso al correo sincronizado de Gmail.",
   searchMailboxes: "Buscar buzones",
   viewUnified: "Abrir bandeja unificada",
   viewMail: "Ver correo",

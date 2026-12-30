@@ -523,6 +523,9 @@ export const ja: Messages = {
   googleCheckDrafts:
     "すでに下書きがあるか、一覧の確認が完了していません。Gmail の下書きを確認してください。",
   googleStart: "Google で続行",
+  googleWaiting:
+    "Google の画面でアカウントと権限を確認してください。完了すると自動で戻ります。画面を閉じた場合は、待機を取り消してやり直せます。",
+  googleCancelWait: "待機を取り消す",
   googleEnd: "セッションを終了",
   googleSearchHint: "Gmail を検索（例 subject:注文）",
   googleFind: "Gmail を検索",
@@ -763,7 +766,7 @@ export const ja: Messages = {
     "同期中か認証情報が変更されています。更新して再試行してください。",
   retryLater: "制限が解除されてから再試行してください。",
   sourceIntro:
-    "Gmail、Outlook、QQ メール、NetEase 163 を接続し、受信トレイごとに担当者を割り当てられます。",
+    "Gmail、Outlook、QQ メール、NetEase 163 をまとめて管理。初期設定では、エージェントは同期した Gmail を閲覧できません。",
   searchMailboxes: "メールボックスを検索",
   viewUnified: "統合受信トレイを開く",
   viewMail: "メールを見る",

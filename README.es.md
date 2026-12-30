@@ -2,11 +2,11 @@
 
 [Sitio web](https://agent-mailroom-site.goodyueding.workers.dev/es.html) · [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Apache 2.0](LICENSE)
 
-Reúne Gmail, Outlook, QQ Mail, NetEase 163 y las cuentas de tu dominio en una bandeja de entrada de código abierto que puedes alojar en tu propia cuenta de Cloudflare. Asigna un agente de IA a cada buzón, transfiere tareas y revisa los borradores antes de enviarlos.
+Reúne Gmail, Outlook, QQ Mail, NetEase 163 y las cuentas de tu dominio en una bandeja de entrada de código abierto que puedes alojar en tu propia cuenta de Cloudflare. Asigna agentes a los buzones autorizados, transfiere tareas y revisa los borradores antes de enviarlos.
 
 ![Bandeja unificada con el buzón de origen y el agente responsable](apps/site/assets/screens/es/mailbox.png)
 
-## V2.6 · Colaboración por correo (versión candidata)
+## V2.6 · Colaboración por correo
 
 Ejecuta `node setup.mjs demo:trusted`, abre [la demo local](http://127.0.0.1:8826/) e inicia sesión con `.mailroom/preview-v26/admin-token`. Revisa el pedido 4111. Compara el último mensaje con el borrador, corrige el texto y consulta los cambios antes de aprobarlo. El envío es simulado. Puedes filtrar las conversaciones pendientes de respuesta y registrar las respuestas enviadas desde otro cliente.
 

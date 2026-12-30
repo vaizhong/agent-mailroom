@@ -102,6 +102,13 @@ async function remote(req) {
   assert.equal(req.url, googleMcpUrl);
   const { method, params, id } = await req.json();
   assert.equal(method, "tools/call");
+  assert.equal(req.headers.get("Mcp-Method"), method);
+  assert.equal(req.headers.get("Mcp-Name"), params.name);
+  assert.equal(
+    req.headers.get("MCP-Protocol-Version"),
+    params._meta["io.modelcontextprotocol/protocolVersion"],
+  );
+  assert.equal(req.headers.get("MCP-Protocol-Version"), "2026-07-28");
   assert.deepEqual(params._meta["io.modelcontextprotocol/clientCapabilities"], {
     elicitation: { form: {} },
   });

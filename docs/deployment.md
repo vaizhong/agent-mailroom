@@ -9,7 +9,7 @@
 
 如果创建 D1 后中断，先核对本地 `cloud.json` 与 Cloudflare 面板中的新数据库。如果配置没有写回，仅在确认新数据库身份后，补回 `d1_databases` 项中的 `binding`（DB）、`database_name` 和 `database_id` 再重跑。请勿使用现有业务库。生产迁移前先备份。参阅 [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/)。
 
-## 升级到 V2.6.0-rc.1
+## 升级到 V2.6.0
 
 1. 记录原版本、D1 绑定和密钥，暂停相关写入并备份。先在副本验证。V2.4.0、V2.5.0 已包含 0009，较早版本先依次完成前置迁移。保留每分钟一次的 Cron。
 2. 依次应用 `0010_review.sql`、`0011_google.sql`，同步更新 Worker 与静态控制台。第一项新增审批记录、会话检查和正文冲突标识，并从历史人工发件回填回复状态。第二项将现有 Gmail 导入设为人工访问，保留邮件及原授权记录。升级期间禁止旧 Worker 继续处理新邮件和审批。

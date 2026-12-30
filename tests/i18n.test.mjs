@@ -101,6 +101,10 @@ test("shareable pages keep the requested language and use matching console scree
     );
     assert.ok(!html.includes("entry.js"));
     assert.ok(html.includes("/releases/tag/v" + manifest.version));
+    assert.ok(html.includes(">v" + manifest.version + " · "));
+    assert.ok(html.includes("node setup.mjs demo:trusted"));
+    assert.ok(html.includes("http://127.0.0.1:8826/"));
+    assert.ok(html.includes(".mailroom/preview-v26/admin-token"));
     const guide =
       code === "zh-CN" ? "docs/integration.md" : "README." + code + ".md";
     assert.ok(html.includes("/blob/v" + manifest.version + "/" + guide));

@@ -2,11 +2,11 @@
 
 [公式サイト](https://agent-mailroom-site.goodyueding.workers.dev/ja.html) · [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Apache 2.0](LICENSE)
 
-Gmail、Outlook、QQ メール、NetEase 163、自社ドメインのメールをひとつの受信トレイで管理できる、セルフホスト型のオープンソースソフトウェアです。メールボックスごとに担当の AI エージェントを決め、タスクを引き継ぎ、返信の下書きを送信前に確認できます。
+Gmail、Outlook、QQ メール、NetEase 163、自社ドメインのメールをひとつの受信トレイで管理できる、セルフホスト型のオープンソースソフトウェアです。アクセスを許可したメールボックスに AI エージェントを割り当て、タスクを引き継ぎ、返信の下書きを送信前に確認できます。
 
 ![統合受信トレイと担当エージェント](apps/site/assets/screens/ja/mailbox.png)
 
-## V2.6 · チームでのメール確認と承認（リリース候補版）
+## V2.6 · チームでのメール確認と承認
 
 `node setup.mjs demo:trusted` を実行し、[ローカルデモ](http://127.0.0.1:8826/) に `.mailroom/preview-v26/admin-token` でログインします。注文 4111 の下書きを開き、追加のメールを読んで本文を修正し、差分を確認してから承認してください。送信はシミュレーションです。返信待ちの会話を絞り込み、別のメールアプリで返信したことも記録できます。
 

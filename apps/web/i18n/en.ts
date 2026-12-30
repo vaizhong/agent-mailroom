@@ -528,6 +528,9 @@ export const en = {
   googleCheckDrafts:
     "There may already be a draft, or Google could not show the full list. Check Drafts in Gmail before continuing.",
   googleStart: "Continue with Google",
+  googleWaiting:
+    "Review the account and permissions in the Google window. You’ll return here automatically. If you closed that window, cancel and try again.",
+  googleCancelWait: "Cancel waiting",
   googleEnd: "End session",
   googleSearchHint: "Search Gmail, e.g. subject:order",
   googleFind: "Search Gmail",
@@ -765,7 +768,7 @@ export const en = {
   retryRefresh: "Sync is running or access changed. Refresh and try again.",
   retryLater: "Wait for the provider’s rate limit to end before retrying.",
   sourceIntro:
-    "Connect Gmail, Outlook, QQ Mail or NetEase 163 and assign an agent to each inbox.",
+    "Manage Gmail, Outlook, QQ Mail and NetEase 163 together. By default, only people can access synced Gmail messages.",
   searchMailboxes: "Search mailboxes",
   viewUnified: "Open unified inbox",
   viewMail: "View mail",

@@ -69,8 +69,12 @@ export async function authorize(
       state,
       code_challenge: challenge,
       code_challenge_method: "S256",
+      // Let Google request consent for new scopes on an interactive visit.
+      // Only persistent sync needs a new offline grant on reconnection.
       ...(gmail
-        ? { access_type: temporary ? "online" : "offline", prompt: "consent" }
+        ? temporary
+          ? { access_type: "online" }
+          : { access_type: "offline", prompt: "consent" }
         : { response_mode: "query" }),
     }).toString();
     signal.throwIfAborted();

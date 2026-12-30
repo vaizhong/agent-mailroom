@@ -486,6 +486,9 @@ export const zh: Messages = {
   googleCheckDrafts:
     "此会话可能已有草稿，或无法核对全部草稿。请先查看 Gmail 草稿箱。",
   googleStart: "使用 Google 授权",
+  googleWaiting:
+    "请在 Google 窗口核对账号和权限，完成后会自动返回。若已关闭该窗口，可取消等待并重新授权。",
+  googleCancelWait: "取消等待",
   googleEnd: "结束会话",
   googleSearchHint: "搜索 Gmail，例如 subject:订单",
   googleFind: "搜索 Gmail",
@@ -696,7 +699,7 @@ export const zh: Messages = {
   retryRefresh: "邮箱正在同步或授权信息已变化，请刷新后再试。",
   retryLater: "服务商要求等待，请在限流结束后重试。",
   sourceIntro:
-    "接入 Gmail、Outlook、QQ 邮箱或网易 163，按邮箱分派给不同的 Agent。",
+    "统一管理 Gmail、Outlook、QQ 邮箱和网易 163。同步的 Gmail 邮件默认仅供人工查看。",
   searchMailboxes: "搜索邮箱",
   viewUnified: "查看统一收件箱",
   viewMail: "查看邮件",

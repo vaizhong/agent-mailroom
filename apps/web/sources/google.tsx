@@ -196,7 +196,7 @@ export function GooglePanel({
         "gmail",
         client,
         mailbox,
-        AbortSignal.any([abort.signal, AbortSignal.timeout(180000)]),
+        AbortSignal.any([abort.signal, AbortSignal.timeout(10 * 60 * 1000)]),
         drafts ? "draft" : "read",
       );
       if (abort.signal.aborted) return;
@@ -209,12 +209,14 @@ export function GooglePanel({
         }),
       );
     } catch (e) {
+      if (abort.signal.aborted) return;
       fail(
         e instanceof ConsentError
           ? e.key
           : (failures[(e as { status: number }).status] ?? describe(e)),
       );
     } finally {
+      controller.current = null;
       wait(undefined);
     }
   }
@@ -319,9 +321,22 @@ export function GooglePanel({
                 {ui.googleDraftOpt}
               </label>
               {drafts && <p className="notice">{ui.googleDraftAccess}</p>}
-              <button className="primary" disabled={!ready || locked}>
-                {ui.googleStart}
-              </button>
+              {busy === "oauth" ? (
+                <>
+                  <p role="status">{ui.googleWaiting}</p>
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => controller.current?.abort()}
+                  >
+                    {ui.googleCancelWait}
+                  </button>
+                </>
+              ) : (
+                <button className="primary" disabled={!ready || locked}>
+                  {ui.googleStart}
+                </button>
+              )}
             </form>
           </>
         ) : (
@@ -425,7 +440,7 @@ export function GooglePanel({
             )}
           </>
         )}
-        {busy && <p role="status">{ui.processing}</p>}
+        {busy === "request" && <p role="status">{ui.processing}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
     </Modal>

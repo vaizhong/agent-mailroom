@@ -1,4 +1,8 @@
-import { googleMcpUrl } from "../packages/core/google.ts";
+import {
+  googleMcpHeaders,
+  googleMcpUrl,
+  googleMcpVersion,
+} from "../packages/core/google.ts";
 
 // Public discovery only. Never send a bearer token or read a user's mailbox.
 const tools = {
@@ -7,15 +11,25 @@ const tools = {
   list_drafts: ["view", "pageSize", "pageToken"],
   create_draft: ["replyToMessageId", "to", "subject", "body"],
 };
+const method = "tools/list";
 const response = await fetch(googleMcpUrl, {
   method: "POST",
   redirect: "error",
   signal: AbortSignal.timeout(15000),
-  headers: {
-    "Content-Type": "application/json",
-    Accept: "application/json, text/event-stream",
-  },
-  body: JSON.stringify({ jsonrpc: "2.0", method: "tools/list", id: 1 }),
+  headers: googleMcpHeaders({ method }),
+  body: JSON.stringify({
+    jsonrpc: "2.0",
+    method,
+    id: 1,
+    params: {
+      _meta: {
+        "io.modelcontextprotocol/protocolVersion": googleMcpVersion,
+        "io.modelcontextprotocol/clientCapabilities": {
+          elicitation: { form: {} },
+        },
+      },
+    },
+  }),
 });
 if (!response.ok)
   throw Error("Google MCP discovery failed. HTTP " + response.status);

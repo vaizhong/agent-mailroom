@@ -15,6 +15,8 @@ V2.6 将持续同步和临时访问分开。两种入口都在 **管理邮箱**�
 4. 运行 `npm run doctor:google` 检查 Google 的公开工具列表。它只核对四个工具及输入字段，不携带令牌。**接入自检** 另行检查本实例的配置是否齐全。两者都无法验证真实账号权限。
 5. 在 **Gmail 临时访问** 输入主邮箱地址，允许弹出授权窗口。默认请求 `openid`、`email` 和 `gmail.readonly`。只在勾选创建草稿后额外申请 `gmail.drafts.create`。服务端核对 Google 返回的已验证地址与权限。拒绝授权或项目无法申请该权限时停止，不改用范围更大的发信权限。[创建草稿的可用权限](https://developers.google.com/workspace/gmail/api/reference/mcp/tools_list/create_draft) · [Google 的权限清单](https://gmail.googleapis.com/$discovery/rest?version=v1)
 
+首次请求或增加权限时，在 Google 弹窗核对账号、应用和权限。再次访问时，Google 可能直接返回。以控制台出现搜索框为准。等待窗口为 10 分钟。若关闭了弹窗，可在控制台选择 **取消等待**，再重新授权。旧窗口无法完成新会话。请勿发送授权码或将回调链接分享给他人。
+
 ### 测试一次会话
 
 从独立测试地址发一封唯一主题的邮件，在面板用 `subject:"TEST-123"` 一类查询搜索。每次最多返回 8 个会话，结果受服务商过滤策略影响。打开目标会话，核对发件人、主体和后续来信。Google 要求再次确认时，可选择仅允许本次或拒绝，界面不代替用户授予永久权限。[Google 交互确认协议](https://developers.google.com/workspace/guides/mcp-elicitation)

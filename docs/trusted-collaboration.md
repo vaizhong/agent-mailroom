@@ -1,6 +1,6 @@
 # V2.6 可信邮件协作
 
-本页适用于 `2.6.0-rc.1`。先备份数据，再在副本上应用 `0010_review.sql` 与 `0011_google.sql`。[部署步骤](deployment.md) · [Google 接入与清理](google.md)
+本页适用于 `2.6.0`。先备份数据，再在副本上应用 `0010_review.sql` 与 `0011_google.sql`。[部署步骤](deployment.md) · [Google 接入与清理](google.md)
 
 ## 体验一次取消发货
 

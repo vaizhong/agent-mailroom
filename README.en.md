@@ -6,7 +6,7 @@
 
 A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The console and product site support English, 简体中文, 日本語 and Español.
 
-## V2.6 · Trusted email collaboration (release candidate)
+## V2.6 · Trusted email collaboration
 
 Run `node setup.mjs demo:trusted` and open [the local demo](http://127.0.0.1:8826/). Sign in with `.mailroom/preview-v26/admin-token` and review order 4111. See why the old reply was blocked, edit the text and compare versions. The demo simulates delivery. Filter for conversations awaiting a reply, and record replies made in other clients. Conflicting message bodies require review.
 
@@ -18,7 +18,7 @@ Choose a language on the sign-in page, in the sidebar or under **More** on mobil
 
 ## V2.4 · Unified inbox
 
-Bring existing Gmail and Outlook inboxes into the console through OAuth. Connect QQ Mail and NetEase 163 with an IMAP authorization code. Search across accounts, check each conversation’s source address and assign a default agent per mailbox. Agents still need explicit grants for each address. The connectors read incoming mail only. Imported messages can trigger local tasks and handoffs but never automatic replies or Webhooks.
+Bring existing Gmail and Outlook inboxes into the console through OAuth. Connect QQ Mail and NetEase 163 with an IMAP authorization code. Search across accounts, check each conversation’s source address and assign a default agent to eligible mailboxes. Each address requires an explicit grant. Synced Gmail addresses are restricted to human access by default. The connectors read incoming mail only. Imported messages can trigger local tasks and handoffs but never automatic replies or Webhooks.
 
 ![Separate billing and support conversations for one order](apps/site/assets/screens/en/mailbox.png)
 
