@@ -61,6 +61,7 @@ test("oldest due sources share two lanes, recover expired leases and isolate a r
   for (const [i, mailbox] of boxes.entries()) {
     await run("connect", mailbox, {
       provider: "gmail",
+      internalDomain: "example.test",
       code: "test-" + i,
       days: 0,
       verifier: "a".repeat(64),
@@ -84,6 +85,10 @@ test("oldest due sources share two lanes, recover expired leases and isolate a r
   assert.deepEqual(seen.sort(), [1, 2, 3, 4]);
   assert.ok(state[0].syncing && state[1].paused);
   assert.equal(state[1].error, "credentials");
+  assert.deepEqual(
+    state.filter((s) => !s.googleInternal).map((s) => s.mailbox),
+    [boxes[1]],
+  );
   assert.deepEqual(
     state.map((s) => s.imported),
     [0, 0, 5, 5, 5, 0],
