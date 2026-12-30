@@ -1,3 +1,4 @@
+import { useCopy } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import {
   Archive,
@@ -13,16 +14,16 @@ import {
 import type { Folder } from "../../../packages/core/threads";
 
 const main = [
-  ["inbox", "收件箱"],
-  ["unread", "未读"],
-  ["starred", "星标"],
+  ["inbox", "inbox"],
+  ["unread", "unread"],
+  ["starred", "starred"],
 ] as const;
 const other = [
-  ["tasks", "有任务", ListChecks],
-  ["pending", "待审批", PenLine],
-  ["sent", "已发送", Send],
-  ["archive", "归档", Archive],
-  ["all", "全部邮件", MessagesSquare],
+  ["tasks", "hasTask", ListChecks],
+  ["pending", "pending", PenLine],
+  ["sent", "sent", Send],
+  ["archive", "archiveFolder", Archive],
+  ["all", "allMail", MessagesSquare],
 ] as const;
 
 export function Folders({
@@ -38,6 +39,7 @@ export function Folders({
   searching: boolean;
   filter: (key: Folder, label?: string) => void;
 }) {
+  const ui = useCopy();
   const [open, show] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -67,19 +69,21 @@ export function Folders({
     trigger.current?.focus();
   }
   return (
-    <div className="mail-folders" role="group" aria-label="邮件文件夹">
+    <div className="mail-folders" role="group" aria-label={ui.folders}>
       {main.map(([key, name]) => (
         <button
           key={key}
           aria-pressed={key === folder && !label && !searching}
           onClick={() => filter(key)}
         >
-          {name}
+          {ui[name]}
         </button>
       ))}
       <div className="filter-menu" ref={menu}>
         <button
           className="filter-trigger"
+          aria-label={current ? ui[current[1]] : label ? ui.labels : ui.filters}
+          title={current ? ui[current[1]] : label || ui.filters}
           ref={trigger}
           aria-expanded={open}
           aria-controls="mail-filters"
@@ -87,7 +91,9 @@ export function Folders({
           onClick={() => show(!open)}
         >
           <ListFilter />
-          <span>{current ? current[1] : label ? "标签" : "筛选"}</span>
+          <span>
+            {current ? ui[current[1]] : label ? ui.labels : ui.filters}
+          </span>
           <ChevronDown />
         </button>
         {open && (
@@ -95,7 +101,7 @@ export function Folders({
             className="filter-popup"
             id="mail-filters"
             role="group"
-            aria-label="更多文件夹与标签"
+            aria-label={ui.otherFolders}
           >
             {other.map(([key, name, Icon]) => (
               <button
@@ -107,13 +113,13 @@ export function Folders({
                 }}
               >
                 <Icon />
-                {name}
+                {ui[name]}
                 {current && current[0] === key && <Check />}
               </button>
             ))}
             {!!labels.length && (
               <>
-                <div className="filter-label">标签</div>
+                <div className="filter-label">{ui.labels}</div>
                 {labels.map((tag) => (
                   <button
                     key={tag}

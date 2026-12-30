@@ -1,0 +1,83 @@
+.dev-grid .deck { margin-top: 24px; max-width: 22em }
+.link {
+  display: inline-flex; align-items: center; gap: 9px; font-weight: 470;
+  min-height: 40px; font-size: 15px; border-bottom: 1px solid currentColor;
+}
+.link .ic { width: 16px; transition: transform .25s }
+.link:hover .ic { transform: translate(2px,-2px) }
+.languages, .routes { display: flex; align-items: center; gap: clamp(20px, 2.5vw, 46px) }
+.languages button, .routes button {
+  padding-bottom: 10px; font-size: 15px; font-weight: 550; border-bottom: 1px solid transparent;
+  color: var(--muted); min-height: 44px; transition: border .25s, color .25s;
+}
+.languages button[aria-pressed=true], .routes button[aria-pressed=true] { color: var(--ink); border-color: currentColor }
+.languages button:hover, .routes button:hover { color: var(--ink) }
+.terminal { background: #f5f8fa; border-radius: 10px; margin-top: 18px }
+.terminal-head {
+  display: flex; padding-left: 24px; align-items: center; justify-content: space-between; border-bottom: 1px solid #e3e9ef;
+  color: var(--muted); font-size: 13px; min-height: 49px;
+}
+.copy { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 20px }
+.copy:hover { color: var(--ink) }
+.copy:focus-visible { outline-offset: -3px }
+.terminal pre { padding: 24px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; font-size: 14px }
+.terminal code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace }
+.examples .terminal pre { min-height: 176px }
+.examples .terminal:not([data-current=ts]) code::before { content: "$ "; color: #ba3b11 }
+.examples .terminal[data-current=mcp] pre { min-height: 0 }
+.terminal:not([data-current=mcp]) .sample { display: none }
+.sample { padding: 0 24px 26px }
+.sample b { color: var(--muted); font-size: 13px; font-weight: 430 }
+.sample p { margin-top: 7px; line-height: 1.8; font-size: 14px; color: var(--text); text-wrap: pretty }
+#hint { font-size: 14px; color: var(--muted); line-height: 1.85; margin-top: 17px; text-wrap: pretty }
+.questions { padding-bottom: clamp(48px, 6vw, 98px) }
+.faq summary::-webkit-details-marker { display: none }
+.faq summary { list-style: none; padding-block: 22px; font-size: clamp(16px, 1.15vw, 19px); font-weight: 450 }
+.faq p { padding: 0 3% 24px 0 }
+.inline-start, .onboard p a, .route-links a:last-child { color: #175d8e; text-decoration: underline; text-underline-offset: 3px }
+.closing { padding: clamp(80px, 8vw, 140px) 0 clamp(115px, 11vw, 194px); text-align: center }
+.closing h2 { font-size: clamp(29px, 3.75vw, 64px); margin-bottom: 32px; font-weight: 410 }
+.footer-inner { display: flex; align-items: center; padding-block: 42px; gap: 32px }
+.footer-inner .brand { margin-right: auto; font-size: 18px }
+.footer-inner .brand img { width: 26px }
+.footer-inner a:not(.brand) { display: flex; align-items: center; gap: 3px; color: var(--text); font-size: 14px; min-height: 40px }
+.footer-inner a:not(.brand):hover { color: #ab3c0f }
+.footer-inner .ic { width: 14px }
+
+.onboard { width: 605px; padding: clamp(24px,4vw,47px) }
+.onboard h2 { margin: 0 0 26px; font-size: clamp(29px,3vw,41px) }
+.onboard p, .onboard li, .onboard ol { line-height: 1.8; font-size: 15px; color: var(--text) }
+.onboard .routes { margin: 0 0 18px; border-bottom: 1px solid var(--line); gap: 24px }
+.onboard .routes button { padding: 0 0 10px; font-size: 15px; font-weight: 460 }
+.onboard .terminal { margin-bottom: 21px }
+.onboard pre { font-size: 13px }
+#quickstart { display: block }
+#quickstart span { display: inline-block; width: 100%; position: relative; padding-left: 1.6em; vertical-align: top }
+#quickstart span::before { content: "$"; position: absolute; left: 0; color: #b33b17; user-select: none }
+.onboard p code { font-family: Consolas, monospace; font-size: .93em; color: #152b3f; overflow-wrap: anywhere }
+.onboard ol { margin: 24px 0 32px; padding-left: 22px }
+.onboard li + li { margin-top: 9px }
+.route-links { display: flex; align-items: center; gap: 19px; font-size: 14px }
+.route-links .button { min-height: 50px; gap: 16px }
+@media (max-width: 900px) {
+  .dev-grid .deck { max-width: 37em; margin-top: 17px; padding-bottom: 13px }
+  .sample { padding: 0 18px 20px }
+  .examples .terminal pre { min-height: 144px }
+  .footer-inner { flex-wrap: wrap; gap: 15px 23px; padding-block: 25px 40px }
+  .footer-inner .brand { width: 100% }
+  .footer-inner a:not(.brand) { font-size: 13px }
+}
+@media (max-width: 630px) {
+  .languages { justify-content: space-between; gap: 0 }
+  .languages button { font-size: 14px }
+  .terminal pre { font-size: 12px; padding: 18px }
+  .terminal-head { padding-left: 18px }
+  .footer-inner { gap: 7px 0; justify-content: space-between }
+  .footer-inner a:not(.brand) { font-size: 12px }
+  .closing { background-position: 66% 50% }
+  .onboard { padding: 27px 20px }
+  .onboard pre { padding: 16px; font-size: 12px }
+  .onboard .routes button { font-size: 14px }
+  .onboard .close { width: 38px; height: 38px }
+  .onboard p, .onboard li { font-size: 14px }
+}

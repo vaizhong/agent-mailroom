@@ -1,3 +1,6 @@
+import { useCopy } from "./i18n";
+import { LanguageSelector } from "./i18n/selector";
+import { usePreference } from "./preferences";
 import { useState } from "react";
 import "./workspace-nav.css";
 import {
@@ -7,6 +10,8 @@ import {
   Inbox,
   ListChecks,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   Send,
   ScrollText,
   Settings2,
@@ -20,14 +25,14 @@ import type { Mailbox } from "../../packages/core/contracts";
 import { AccountDot } from "./mail/identity";
 
 export const pages = {
-  boxes: { label: "邮件", icon: Inbox },
-  tasks: { label: "任务中心", icon: ListChecks },
-  outbox: { label: "发信审批", icon: Send },
-  agents: { label: "Agent", icon: Bot },
-  automation: { label: "智能自动化", icon: Workflow },
-  events: { label: "访问记录", icon: ScrollText },
-  connect: { label: "接入指南", icon: BookOpen },
-};
+  boxes: { label: "navMail", icon: Inbox },
+  tasks: { label: "navTasks", icon: ListChecks },
+  outbox: { label: "navReviews", icon: Send },
+  agents: { label: "navAgents", icon: Bot },
+  automation: { label: "navRules", icon: Workflow },
+  events: { label: "navActivity", icon: ScrollText },
+  connect: { label: "navGuide", icon: BookOpen },
+} as const;
 export type Page = keyof typeof pages;
 const primary: Page[] = ["boxes", "tasks", "outbox"];
 const tools: Page[] = ["agents", "automation"];
@@ -56,6 +61,10 @@ export function WorkspaceNav({
   manage: () => void;
   exit: () => void;
 }) {
+  const ui = useCopy();
+  const [collapsed, toggleSidebar] = usePreference("collapsedSidebar");
+  const collapseLabel = collapsed ? ui.expandSidebar : ui.collapseSidebar;
+  const inboxLabel = boxes.length > 1 ? ui.unified : ui.inbox;
   const [more, menu] = useState(false);
   function link(key: Page, secondary = false) {
     const { icon: Icon, label } = pages[key];
@@ -66,6 +75,8 @@ export function WorkspaceNav({
     return (
       <button
         key={key}
+        aria-label={isMail ? undefined : ui[label]}
+        title={collapsed ? (isMail ? inboxLabel : ui[label]) : undefined}
         className={secondary ? "secondary-nav" : undefined}
         data-active={(isMail && tab === "boxes") || undefined}
         aria-current={current ? "page" : undefined}
@@ -83,13 +94,11 @@ export function WorkspaceNav({
         <Icon />
         {isMail ? (
           <>
-            <span className="nav-desktop">
-              {boxes.length > 1 ? "统一收件箱" : "收件箱"}
-            </span>
-            <span className="nav-mobile">邮件</span>
+            <span className="nav-desktop">{inboxLabel}</span>
+            <span className="nav-mobile">{ui.navMail}</span>
           </>
         ) : (
-          label
+          <span>{ui[label]}</span>
         )}
         {key === "agents" && agentCount !== undefined && (
           <small>{agentCount}</small>
@@ -99,11 +108,26 @@ export function WorkspaceNav({
   }
   return (
     <>
-      <aside className="workspace-nav" inert={linked}>
-        <Brand />
+      <aside
+        className="workspace-nav"
+        inert={linked}
+        data-collapsed={collapsed}
+      >
+        <header className="nav-brand">
+          <Brand />
+          <button
+            type="button"
+            aria-label={collapseLabel}
+            title={collapseLabel}
+            onClick={toggleSidebar}
+            className="nav-toggle"
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </button>
+        </header>
         <div className="nav-scroll">
-          <div className="section">工作空间</div>
-          <nav aria-label="工作空间">
+          <div className="section">{ui.workspace}</div>
+          <nav aria-label={ui.workspace}>
             {primary.map((key) => link(key))}
             {tools.map((key) => link(key, true))}
             <button
@@ -112,21 +136,21 @@ export function WorkspaceNav({
               onClick={() => menu(true)}
             >
               <Ellipsis />
-              更多
+              {ui.more}
             </button>
           </nav>
-          <section className="nav-accounts" aria-label="我的邮箱">
+          <section className="nav-accounts" aria-label={ui.myMailboxes}>
             <div className="section">
-              我的邮箱
+              <span>{ui.myMailboxes}</span>
               <button
                 className="nav-manage"
-                aria-label="管理邮箱"
-                title="管理邮箱"
+                aria-label={ui.manageMailboxes}
+                title={ui.manageMailboxes}
                 aria-current={managing ? "page" : undefined}
                 onClick={manage}
               >
                 <Settings2 />
-                管理
+                <span>{ui.manage}</span>
               </button>
             </div>
             {boxes.map((box) => (
@@ -134,6 +158,7 @@ export function WorkspaceNav({
                 className="nav-account"
                 key={box.address}
                 title={box.address}
+                aria-label={box.address}
                 aria-current={
                   tab === "boxes" &&
                   !managing &&
@@ -145,6 +170,9 @@ export function WorkspaceNav({
                 onClick={() => select(box.address)}
               >
                 <AccountDot address={box.address} />
+                <span aria-hidden="true" className="account-initial">
+                  {Array.from(box.label)[0]?.toUpperCase()}
+                </span>
                 <span>
                   <b>{box.label}</b>
                   {box.label !== box.address && <small>{box.address}</small>}
@@ -153,18 +181,22 @@ export function WorkspaceNav({
             ))}
           </section>
         </div>
-        <div className="nav-support">{resources.map((key) => link(key))}</div>
+        <div className="nav-support">
+          {resources.map((key) => link(key))}
+          <LanguageSelector />
+        </div>
         <div className="nav-user">
           <span className="admin-icon">
             <ShieldCheck />
           </span>
           <span>
-            管理员<small title={location.host}>{location.host}</small>
+            {ui.admin}
+            <small title={location.host}>{location.host}</small>
           </span>
           <button
             className="logout"
-            aria-label="退出登录"
-            title="退出登录"
+            aria-label={ui.signOut}
+            title={ui.signOut}
             onClick={exit}
           >
             <LogOut />
@@ -172,7 +204,7 @@ export function WorkspaceNav({
         </div>
       </aside>
       {more && (
-        <Modal title="更多" close={() => menu(false)}>
+        <Modal title={ui.more} close={() => menu(false)}>
           <div className="extra-links">
             <button
               onClick={() => {
@@ -181,9 +213,10 @@ export function WorkspaceNav({
               }}
             >
               <Settings2 />
-              管理邮箱
+              {ui.manageMailboxes}
             </button>
             {[...tools, ...resources].map((key) => link(key))}
+            <LanguageSelector />
             <button
               onClick={() => {
                 menu(false);
@@ -191,7 +224,7 @@ export function WorkspaceNav({
               }}
             >
               <LogOut />
-              退出登录
+              {ui.signOut}
             </button>
           </div>
         </Modal>

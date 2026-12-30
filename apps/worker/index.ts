@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { runSources } from "./sources/sync";
 import { consoleActor, session } from "./session";
 import { workspace } from "./workspace";
@@ -24,7 +25,7 @@ function json(data: unknown, status = 200) {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
-    if (url.pathname === "/v1/health") return json({ version: "2.4.0" });
+    if (url.pathname === "/v1/health") return json({ version });
     try {
       if (!url.pathname.startsWith("/v1/"))
         throw new Problem(404, "Unknown endpoint");

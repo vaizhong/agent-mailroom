@@ -1,0 +1,70 @@
+.section { padding-block: clamp(98px, 9.1vw, 166px) }
+.product-grid, .dev-grid, .faq-grid {
+  display: grid; grid-template-columns: minmax(0, 36fr) minmax(0, 56fr);
+  gap: 8%; align-items: start; padding-inline: 2.5%;
+}
+.product-grid { grid-template-columns: minmax(0, 32fr) minmax(0, 60fr); align-items: center }
+.features { margin-top: clamp(28px, 2.7vw, 46px) }
+.features > div, .faq details { border-top: 1px solid var(--line) }
+.features > div:last-child, .faq details:last-child { border-bottom: 1px solid var(--line) }
+.features button, .faq summary {
+  width: 100%; display: flex; justify-content: space-between; align-items: center;
+  font-size: clamp(17px, 1.29vw, 21px); line-height: 1.55; font-weight: 480;
+  text-align: left; padding: 20px 0; gap: 17px; transition: color .24s;
+}
+.features button:hover, .faq summary:hover { color: #a94016 }
+.features button span, .faq summary span { width: 15px; height: 15px; position: relative; flex: none }
+.features button span::after, .faq summary span::after, .features button span::before, .faq summary span::before {
+  content: ""; height: 1px; width: 100%; position: absolute; top: 7px; left: 0;
+  background: currentColor; transition: transform .25s;
+}
+.features button[aria-expanded=false] span::after, .faq details:not([open]) summary span::after { transform: rotate(90deg) }
+.features p, .faq p, .deck {
+  color: var(--muted); font-size: clamp(15px, 1.12vw, 18px); line-height: 1.95;
+  letter-spacing: .01em; padding-bottom: 23px; text-wrap: pretty;
+}
+.features p, .faq p { animation: rise .4s cubic-bezier(.2,.7,.2,1) }
+.features p { padding-right: 4%; margin-top: -7px }
+.screen {
+  position: relative; width: 100%; aspect-ratio: 1.48; display: grid; place-items: center;
+  cursor: zoom-in;
+}
+.screen picture { display: contents }
+.capture {
+  position: absolute; width: 100%; height: auto; border-radius: 10px;
+  transition: scale .5s cubic-bezier(.2,.82,.33,1);
+  box-shadow: 0 0 0 1px #21395812, 0 3px 8px #24416508, 0 22px 68px -18px #1f436c38;
+}
+@media (hover: hover) {
+  .screen:hover .capture { scale: 1.013 }
+}
+.expand { position: absolute; bottom: 12px; right: 12px; box-shadow: 0 2px 13px #3357751f }
+.zoom { background: #fff }
+.zoom .close { position: fixed; top: 18px; right: 18px; box-shadow: 0 2px 14px #0c29471c }
+.photo img { width: auto; height: auto; max-height: 85dvh; max-width: 92vw }
+@media (max-width: 1100px) {
+  .product-grid, .dev-grid, .faq-grid { padding-inline: 0; column-gap: 6% }
+  .product-grid { grid-template-columns: minmax(0, 36fr) minmax(0, 58fr) }
+  .features button { padding-block: 16px }
+}
+@media (max-width: 900px) {
+  .product-grid, .dev-grid, .faq-grid { grid-template-columns: 100%; gap: 38px }
+  .photo img { max-width: 90vw; max-height: 80dvh }
+}
+@media (max-width: 760px) {
+  .section { padding-block: 75px }
+  .features { margin-top: 26px }
+  .product-grid { gap: 31px }
+}
+@media (max-width: 630px) {
+  .screen {
+    aspect-ratio: .92; max-height: 440px; overflow: hidden; border-radius: 10px;
+    background: linear-gradient(135deg, #f5f9fc, #eaf3fb);
+  }
+  .screen .capture {
+    top: 7%; width: auto; height: 132%; max-width: 92%; border-radius: 22px;
+    border: 4px solid #233443;
+  }
+  .expand { bottom: 10px; right: 10px }
+  .photo img { max-height: 78dvh; max-width: 91vw }
+}

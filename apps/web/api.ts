@@ -1,3 +1,4 @@
+import { type TextKey } from "./i18n";
 import type { MailAction, MailFlags } from "../../packages/core/threads";
 import type { Agent, Entry } from "../../packages/core/contracts";
 import { ApiError, MailroomClient } from "../../packages/sdk";
@@ -68,18 +69,10 @@ export class ConsoleApi extends MailroomClient {
     return this.request<Entry[]>("admin/audit");
   }
 }
-export const stamp = (time: number) =>
-  new Date(time).toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-export function describe(error: unknown) {
+export function describe(error: unknown): TextKey {
   const code = (error as { status?: number }).status;
-  if (code === 401 || code === 403) return "访问未获授权，请检查密钥与有效期";
-  if (code === 409) return "该邮箱已存在";
-  if (code === 400) return "请检查邮箱地址和表单内容";
-  return "请求失败，请检查服务连接后重试";
+  if (code === 401 || code === 403) return "accessDenied";
+  if (code === 409) return "mailboxExists";
+  if (code === 400) return "invalidForm";
+  return "requestFailed";
 }

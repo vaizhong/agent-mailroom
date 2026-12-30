@@ -1,6 +1,11 @@
+import { type TextKey } from "../i18n";
 import type { OAuthProvider } from "../../../packages/core/sources";
 
-export class ConsentError extends Error {}
+export class ConsentError extends Error {
+  constructor(readonly key: TextKey) {
+    super(key);
+  }
+}
 
 function random() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) =>
@@ -21,7 +26,7 @@ export async function authorize(
     "_blank",
     "popup,width=560,height=740",
   );
-  if (!popup) throw new ConsentError("请允许此页面弹出授权窗口。");
+  if (!popup) throw new ConsentError("allowPopup");
   popup.opener = null;
   const state = random(),
     verifier = random();
@@ -61,11 +66,11 @@ export async function authorize(
       channel.onmessage = ({ data }) => {
         if (data?.state !== state) return;
         if (data.code) resolve(data.code);
-        else reject(new ConsentError("服务商没有完成授权，请确认账户与权限。"));
+        else reject(new ConsentError("consentIncomplete"));
       };
       signal.addEventListener(
         "abort",
-        () => reject(new ConsentError("授权已取消或超时。")),
+        () => reject(new ConsentError("consentTimeout")),
         { once: true },
       );
       popup.location.replace(url.href);

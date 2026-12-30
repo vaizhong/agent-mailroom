@@ -9,12 +9,16 @@
 
 如果创建 D1 后中断，先核对本地 `cloud.json` 与 Cloudflare 面板中的新数据库。如果配置没有写回，仅在确认新数据库身份后，补回 `d1_databases` 项中的 `binding`（DB）、`database_name` 和 `database_id` 再重跑。请勿使用现有业务库。生产迁移前先备份。参阅 [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/)。
 
-## 升级到 V2.4.0
+## 升级到 V2.5.0
+
+从 V2.4.0 升级时，沿用当前 Worker、D1 绑定、密钥及每分钟的 Cron。按原安装方式重新构建并部署控制台，无需新建邮箱或迁移数据。访问 `/v1/health` 核对版本 `2.5.0`，并检查登录页的语言选择器和 `/oauth` 回调页面。官网可[单独部署](../apps/site/README.md#部署到-cloudflare-workers)，无需提供邮箱凭据。
+
+## 从 V2.3 升级多邮箱功能
 
 1. 备份 D1，在副本上预演升级。保留当前实例、D1 绑定和 Secrets，尤其是加密已有连接的 `MAILROOM_SOURCE_KEY`。
 2. V2.3 依次执行 `0008_sources.sql` 和 `0009_source_health.sql`。V2.4 预览版已有 0008，只需新增 0009。迁移保留连接和进度，记录最近尝试、连续失败、服务商冷却时间和调度时间。
 3. 合并 `wrangler.jsonc` 中的 `triggers.crons`，把旧的 `*/5 * * * *` 替换为 `* * * * *`。安装器会同步这一设置。只保留一条 Mailroom 触发器。收件同步每分钟检查，定时任务与通知重试仍每 5 分钟检查一次。
-4. 确认 `/v1/health` 返回 `2.4.0`，核对原邮件、Agent 权限与定时任务。启用外部连接时，用[接入自检](sources.md#接入自检)查看最近触发时间。选择一个测试邮箱验证授权和收件，不要用生产客户来信试发回执。
+4. 确认 `/v1/health` 返回当前安装版本，核对原邮件、Agent 权限与定时任务。启用外部连接时，用[接入自检](sources.md#接入自检)查看最近触发时间。选择一个测试邮箱验证授权和收件，不要用生产客户来信试发回执。
 
 ## 从更早版本升级
 

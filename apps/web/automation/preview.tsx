@@ -1,43 +1,51 @@
+import { displayCategory } from "../i18n/domain";
+import { useCopy, type Copy } from "../i18n";
 import { useState } from "react";
 import { FlaskConical } from "lucide-react";
 import type { Agent, AutomationRule } from "../../../packages/core/contracts";
 import { matchRule } from "../../../packages/core/match";
 import { dueAt, offsetLabel } from "../../../packages/core/schedule";
-import { stamp } from "../api";
 
-export function conditions({ match }: AutomationRule) {
+export function conditions({ match }: AutomationRule, ui: Copy) {
   return [
-    match.sender && "发件人是 " + match.sender,
-    match.subject && "主题含「" + match.subject + "」",
-    match.body && "正文含「" + match.body + "」",
+    match.sender && ui.senderIs(match.sender),
+    match.subject && ui.subjectMatch(match.subject),
+    match.body && ui.bodyMatch(match.body),
   ]
     .filter(Boolean)
-    .join("，");
+    .join(" · ");
 }
 
-export function steps(r: AutomationRule, agents: Agent[]) {
-  const agent = (id: string) => agents.find((a) => a.id === id)?.name;
+export function steps(r: AutomationRule, agents: Agent[], ui: Copy) {
+  const agent = (id: string) =>
+    agents.find((a) => a.id === id)?.name ?? ui.unavailableAgent;
   const actions: string[] = [];
-  if (r.label) actions.push("标签 · " + r.label);
-  if (r.star) actions.push("加星");
+  if (r.label) actions.push(ui.labels + " · " + r.label);
+  if (r.star) actions.push(ui.starAction);
   if (r.task) {
     const { category, owner, next } = r.task;
-    actions.push(category + (owner ? " → " + agent(owner) : " · 待认领"));
+    actions.push(
+      displayCategory(category, ui) +
+        (owner ? " → " + agent(owner) : " · " + ui.open),
+    );
     if (next)
       actions.push(
         (next.on === "complete"
-          ? "完成后"
+          ? ui.afterDone
           : next.on === "timeout"
-            ? next.minutes + " 分钟后"
-            : (next.weekdays ? "周一至周五 " : "每天 ") +
+            ? ui.minutesLater(next.minutes)
+            : (next.weekdays ? ui.weekdays : ui.daily) +
+              " " +
               next.time +
               " " +
               offsetLabel(next.utcOffset)) +
-          (next.agent ? " → " + agent(next.agent) : " · 提醒"),
+          (next.agent ? " → " + agent(next.agent) : " · " + ui.remind),
       );
   }
   if (r.reply)
-    actions.push(r.reply.mode === "demo" ? "模拟回复" : "模板自动回复");
+    actions.push(
+      r.reply.mode === "demo" ? ui.simulateReply : ui.automaticTemplate,
+    );
   return actions;
 }
 
@@ -48,13 +56,14 @@ export function RulePreview({
   rules: AutomationRule[];
   agents: Agent[];
 }) {
+  const ui = useCopy();
   const [sample, set] = useState({ sender: "", subject: "", body: "" });
   const result = matchRule(rules, sample);
   const due = dueAt(result?.task?.next, Date.now());
   const example = rules.find((r) => r.enabled);
   return (
     <div className="stack auto-preview">
-      <p>按启用后的顺序在浏览器内试算。不会保存样例、创建任务或发信。</p>
+      <p>{ui.previewHelp}</p>
       {example && (
         <button
           type="button"
@@ -62,17 +71,17 @@ export function RulePreview({
           onClick={() =>
             set({
               sender: example.match.sender ?? "customer@example.test",
-              subject: example.match.subject ?? "订单咨询",
-              body: example.match.body ?? "请帮我核对订单进度。",
+              subject: example.match.subject ?? ui.sampleSubject,
+              body: example.match.body ?? ui.sampleBody,
             })
           }
         >
           <FlaskConical />
-          填入首条规则的样例
+          {ui.fillSample}
         </button>
       )}
       <label>
-        模拟发件人
+        {ui.sampleSender}{" "}
         <input
           type="email"
           value={sample.sender}
@@ -81,19 +90,19 @@ export function RulePreview({
         />
       </label>
       <label>
-        模拟主题
+        {ui.testSubject}{" "}
         <input
           value={sample.subject}
-          placeholder="输入来信主题"
+          placeholder={ui.inputSubject}
           onChange={(e) => set({ ...sample, subject: e.target.value })}
         />
       </label>
       <label>
-        模拟正文
+        {ui.testBody}{" "}
         <textarea
           rows={3}
           value={sample.body}
-          placeholder="粘贴一段示例文本"
+          placeholder={ui.inputBody}
           onChange={(e) => set({ ...sample, body: e.target.value })}
         />
       </label>
@@ -101,19 +110,15 @@ export function RulePreview({
         {result ? (
           <>
             <strong>
-              命中第 {rules.indexOf(result) + 1} 条 · {result.name}
+              {ui.matched(rules.indexOf(result) + 1)} · {result.name}
             </strong>
-            <p>{steps(result, agents).join("，")}</p>
-            {due && <p>若现在收信，预计在本机时间 {stamp(due)} 到期。</p>}
-            {result.reply && (
-              <p>实际回复还会检查邮件头、发信配置和频次限制。</p>
-            )}
+            <p>{ui.list(steps(result, agents, ui))}</p>
+            {due && <p>{ui.previewDue(ui.dateTime(due))}</p>}
+            {result.reply && <p>{ui.replyChecks}</p>}
           </>
         ) : (
           <p>
-            {Object.values(sample).some(Boolean)
-              ? "没有匹配的规则"
-              : "输入示例邮件查看匹配结果"}
+            {Object.values(sample).some(Boolean) ? ui.noMatch : ui.enterSample}
           </p>
         )}
       </section>

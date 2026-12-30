@@ -1,3 +1,4 @@
+import { useCopy } from "../i18n";
 import { Clock3 } from "lucide-react";
 import type { Agent, AutomationRule } from "../../../packages/core/contracts";
 import { offsetLabel } from "../../../packages/core/schedule";
@@ -22,6 +23,7 @@ export function TaskFields({
   agents: Agent[];
   onChange: (data: TaskAction) => void;
 }) {
+  const ui = useCopy();
   const { owner, next } = task;
   const patch = (data: Partial<TaskAction>) => onChange({ ...task, ...data });
   const options = (except?: string) =>
@@ -54,17 +56,17 @@ export function TaskFields({
     <div className="auto-fields">
       <div className="auto-pair">
         <label>
-          任务分类
+          {ui.taskCategory}{" "}
           <input
             required
             maxLength={32}
-            placeholder="例如 物流"
+            placeholder={ui.categoryExample}
             value={task.category}
             onChange={(e) => patch({ category: e.target.value })}
           />
         </label>
         <label>
-          首位负责人
+          {ui.firstOwner}{" "}
           <select
             value={owner ?? ""}
             onChange={(e) => {
@@ -77,26 +79,26 @@ export function TaskFields({
               });
             }}
           >
-            <option value="">待认领</option>
+            <option value="">{ui.open}</option>
             {owner && !agents.some((a) => a.id === owner) && (
-              <option value={owner}>原负责人不可用</option>
+              <option value={owner}>{ui.previousOwner}</option>
             )}
             {options()}
           </select>
         </label>
       </div>
       <label>
-        下一步
+        {ui.nextStep}{" "}
         <select value={action} onChange={(e) => choose(e.target.value)}>
-          <option value="none">无后续安排</option>
-          <option value="complete">Agent 完成后交接</option>
-          <option value="remind">定时提醒并加星</option>
-          <option value="transfer">定时转派给其他 Agent</option>
+          <option value="none">{ui.noAction}</option>
+          <option value="complete">{ui.afterHandoff}</option>
+          <option value="remind">{ui.scheduledReminder}</option>
+          <option value="transfer">{ui.scheduledHandoff}</option>
         </select>
       </label>
       {next && next.on !== "complete" && (
         <label>
-          执行时间
+          {ui.timing}{" "}
           <select
             value={
               next.on === "timeout"
@@ -123,16 +125,16 @@ export function TaskFields({
               })
             }
           >
-            <option value="timeout">收信后等待一段时间</option>
-            <option value="daily">下一个指定时刻（每天）</option>
-            <option value="weekdays">下一个指定时刻（周一至周五）</option>
+            <option value="timeout">{ui.delay}</option>
+            <option value="daily">{ui.dailyNext}</option>
+            <option value="weekdays">{ui.weekdayNext}</option>
           </select>
         </label>
       )}
       {next?.on === "schedule" && (
         <div className="auto-pair">
           <label>
-            执行时刻
+            {ui.scheduleTime}{" "}
             <input
               type="time"
               required
@@ -143,7 +145,7 @@ export function TaskFields({
             />
           </label>
           <label>
-            固定时区
+            {ui.zone}{" "}
             <select
               value={next.utcOffset}
               onChange={(e) =>
@@ -163,7 +165,7 @@ export function TaskFields({
         <div className="auto-pair">
           {next.on === "timeout" && (
             <label>
-              收信后等待（分钟）
+              {ui.waitMinutes}{" "}
               <input
                 type="number"
                 min={5}
@@ -179,7 +181,7 @@ export function TaskFields({
           )}
           {next.agent !== undefined && (
             <label>
-              下一位负责人
+              {ui.nextOwner}{" "}
               <select
                 value={next.agent}
                 required
@@ -187,7 +189,7 @@ export function TaskFields({
                   patch({ next: { ...next, agent: e.target.value } })
                 }
               >
-                <option value="">选择 Agent</option>
+                <option value="">{ui.selectAgent}</option>
                 {options(owner)}
               </select>
             </label>
@@ -196,12 +198,11 @@ export function TaskFields({
       )}
       {next && next.on !== "complete" && (
         <small>
-          <Clock3 />每 5 分钟检查一次。每个任务最多执行一次。
+          <Clock3 />
+          {ui.timerHelp}
         </small>
       )}
-      {agents.length === 0 && (
-        <p>在「Agent」中为该邮箱开启任务协作后即可分派。</p>
-      )}
+      {agents.length === 0 && <p>{ui.enableTasksHelp}</p>}
     </div>
   );
 }

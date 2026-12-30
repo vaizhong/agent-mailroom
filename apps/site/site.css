@@ -1,0 +1,125 @@
+@import "./styles/sky.css";
+@import "./styles/product.css";
+@import "./styles/film.css";
+@import "./styles/connect.css";
+@import "./styles/languages.css";
+
+@font-face {
+  font-family: Manrope;
+  src: url("./assets/fonts/manrope.woff2") format("woff2");
+  font-weight: 400 680;
+  font-display: swap;
+}
+@font-face {
+  font-family: Newsreader;
+  src: url("./assets/fonts/newsreader.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 365;
+  font-display: swap;
+}
+@font-face {
+  font-family: Song;
+  src: url("./assets/fonts/song.woff2") format("woff2");
+  font-weight: 380 470;
+  font-display: swap;
+}
+@font-face {
+  font-family: Han;
+  src: url("./assets/fonts/han.woff2") format("woff2");
+  font-weight: 400 560;
+  font-display: swap;
+}
+:root {
+  --ink: #162433;
+  --text: #405569;
+  --muted: #5b6a7a;
+  --line: #e1e7ec;
+  --sans: Manrope, Han, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --serif: Song, "Songti SC", "SimSun", serif;
+  --gutter: clamp(26px, 7.2vw, 134px);
+  --nav: 93px;
+  font-family: var(--sans);
+  color: var(--ink);
+  background: #fff;
+  scroll-padding-top: min(74px, var(--nav));
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, figure, pre { margin: 0 }
+body { line-height: 1.65 }
+h1, h2 { font-family: var(--serif); text-wrap: balance }
+h2 { font-size: clamp(34px, 3.15vw, 53px); line-height: 1.36; font-weight: 465 }
+h1 em, h2 em {
+  display: inline-block; font: italic 365 1.235em/.75 Newsreader, Georgia, serif;
+  letter-spacing: -.039em; vertical-align: -.009em;
+}
+body:has(dialog[open]) { overflow: hidden }
+button, input, a { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent }
+button, a, summary { cursor: pointer; touch-action: manipulation }
+a { text-decoration: none }
+button { margin: 0; padding: 0; border: 0; background: none }
+button:disabled { cursor: default }
+button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #1469cc; outline-offset: 5px }
+img { max-width: 100%; display: block }
+::selection { color: #0b1828; background: #ffd2a9 }
+[hidden] { display: none !important }
+.ic {
+  flex: none; width: 1.2em; height: 1.2em; stroke: currentColor; fill: none;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.sprites { display: none }
+.wrap { width: min(100% - var(--gutter) * 2, 1512px); margin-inline: auto }
+.skip { position: absolute; top: -120px; left: 5%; z-index: 10; background: white; padding: 15px }
+.skip:focus { top: 6px }
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 22px;
+  min-height: 52px; padding: 0 26px; border-radius: 40px; font-weight: 480;
+  font-size: 15px; letter-spacing: .02em; transition: background-color .22s, transform .25s, box-shadow .25s;
+}
+.button .ic { transition: transform .3s cubic-bezier(.25,.7,.1,1) }
+.button:hover { transform: translateY(-2px); box-shadow: 0 9px 25px #091e3421 }
+.button:hover .ic { transform: translateX(4px) }
+.button:active { transform: translateY(1px) }
+.dark { color: white; background: var(--ink) }
+.dark:hover { background: #1b334b }
+.airspace { background-image: linear-gradient(100deg, #ffffffdc, #fcfdffc2 30%, #fafcfe56 83%), url("./assets/sky.webp") }
+.closing {
+  background: linear-gradient(#fff, #f8fbffd6 38%, #f0f7ff88 75%, #fff), url("./assets/sky.webp") center 82% / cover;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(26px) } to { opacity: 1; transform: none } }
+.hero-copy > *, .arrived { animation: rise .8s cubic-bezier(.2,.75,.23,1) both }
+.hero-copy h1 { animation-delay: .065s }
+.hero-copy p { animation-delay: .13s }
+.hero-copy .calls { animation-delay: .19s }
+dialog {
+  max-width: calc(100vw - 32px); max-height: 93dvh; border: 0; padding: 0;
+  border-radius: 16px; color: var(--ink); box-shadow: 0 30px 140px #0011274f;
+}
+dialog[open] { animation: rise .35s cubic-bezier(.2,.6,.1,1) }
+dialog::backdrop { background: #071928a6; backdrop-filter: blur(12px) }
+.close, .expand {
+  width: 40px; height: 40px; display: grid; place-items: center;
+  border-radius: 50%; background: #ffffffd9; color: var(--ink); z-index: 2;
+  transition: color .25s, background .25s;
+}
+.close { position: absolute; top: 14px; right: 14px; background: #f1f5f8 }
+.close:hover, .screen:hover .expand { background: var(--ink); color: white }
+@media (max-width: 1000px) {
+  :root { --gutter: 5vw; --nav: 84px }
+  .button { padding: 0 22px; gap: 19px }
+}
+@media (max-width: 760px) {
+  :root { --gutter: 6.5vw; --nav: 76px }
+  h2 { font-size: clamp(29px, 8.2vw, 38px) }
+  .button { min-height: 46px; gap: 17px; padding: 0 20px; font-size: 14px }
+}
+@media (max-height: 560px) {
+  :root { --nav: clamp(58px, 12svh, 68px) }
+  .button { min-height: 44px; padding-inline: 17px; gap: 14px }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto }
+  *, *::after, *::before { animation: none !important; transition: none !important }
+}

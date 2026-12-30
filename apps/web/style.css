@@ -1,28 +1,39 @@
 * {
   box-sizing: border-box;
 }
+@font-face {
+  font-family: Manrope;
+  src: url("/assets/fonts/manrope.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
 :root {
   font:
-    14px/1.55 -apple-system,
+    14px/1.55 Manrope,
+    -apple-system,
     BlinkMacSystemFont,
     "Segoe UI Variable Text",
     "Segoe UI",
-    "PingFang SC",
+    var(--cjk, "PingFang SC"),
     "Noto Sans SC",
     "Microsoft YaHei UI",
     "Microsoft YaHei",
     sans-serif;
   color: #22262d;
-  background: #f8f9fa;
+  font-kerning: normal;
+  background: #fafafa;
   --line: #e8e9ec;
   --muted: #697180;
-  --ink: #1c2027;
-  --accent: #b94019;
+  --ink: #171e28;
+  --accent: #ae3812;
   --brand: #ef5629;
-  --tint: #fff0e9;
+  --tint: #fff1e9;
   --surface: #f6f7f8;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+:root:lang(ja) {
+  --cjk: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP";
 }
 body,
 h1,
@@ -34,7 +45,8 @@ pre {
 }
 h1 {
   font-size: 26px;
-  letter-spacing: -0.7px;
+  font-weight: 690;
+  letter-spacing: -0.035em;
 }
 h2 {
   font-size: 19px;
@@ -158,35 +170,12 @@ fieldset {
 [role="alert"] {
   padding: 12px 0;
 }
-.login {
-  display: grid;
-  min-height: 100dvh;
-  place-items: center;
-  padding: 24px;
-  background: #f7f7f6;
-}
-.card,
 dialog,
 .panel {
   background: white;
   border-radius: 14px;
   border: 1px solid var(--line);
   box-shadow: 0 2px 4px #14213505;
-}
-.card {
-  max-width: 420px;
-  width: 100%;
-  padding: 36px;
-  box-shadow: 0 14px 50px #1624360f;
-}
-.card .brand {
-  margin-bottom: 16px;
-}
-.card h1 {
-  font-size: 22px;
-}
-.card .primary {
-  min-height: 44px;
 }
 summary {
   padding: 0;
@@ -204,7 +193,7 @@ details p {
   font-size: 18px;
   color: var(--ink);
   font-weight: 700;
-  letter-spacing: -0.55px;
+  letter-spacing: -0.045em;
   white-space: nowrap;
 }
 .brand-plane {
@@ -213,7 +202,7 @@ details p {
 }
 .shell {
   display: grid;
-  grid-template-columns: clamp(200px, 16.6vw, 245px) minmax(0, 1fr);
+  grid-template-columns: clamp(207px, 17.4vw, 252px) minmax(0, 1fr);
   min-height: 100dvh;
 }
 .workspace {
@@ -304,7 +293,7 @@ button.identity {
 }
 .event {
   display: grid;
-  grid-template-columns: 112px 1fr 150px 1.4fr;
+  grid-template-columns: 145px 1fr 150px 1.4fr;
   overflow-wrap: anywhere;
 }
 .event time {
@@ -342,7 +331,8 @@ dialog {
   padding: 24px;
 }
 dialog::backdrop {
-  background: #0f1c3359;
+  background: #16233248;
+  backdrop-filter: blur(3px);
 }
 dialog header {
   justify-content: space-between;
@@ -460,11 +450,6 @@ pre,
   nav svg {
     width: 15px;
   }
-  .card {
-    padding: 24px;
-  }
-}
-@media (max-width: 610px) {
 }
 
 .files {

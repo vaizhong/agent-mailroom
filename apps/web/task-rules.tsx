@@ -1,3 +1,4 @@
+import { useCopy, useFeedback } from "./i18n";
 import { useEffect, useState } from "react";
 import { Plus, Trash2, ArrowUp } from "lucide-react";
 import { Modal } from "./forms";
@@ -13,8 +14,9 @@ export function Rules({
   mailbox: string;
   close: () => void;
 }) {
+  const ui = useCopy();
   const [settings, set] = useState<TaskSettings>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const [busy, wait] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -30,7 +32,7 @@ export function Rules({
     if (settings) set({ ...settings, rules });
   }
   return (
-    <Modal title="自动分类" busy={busy} close={close}>
+    <Modal title={ui.classify} busy={busy} close={close}>
       <div className="stack task-detail">
         <b>{mailbox}</b>
         {settings ? (
@@ -46,7 +48,7 @@ export function Rules({
               } catch (e) {
                 fail(
                   (e as { status?: number }).status === 409
-                    ? "规则已变更，请重新打开设置"
+                    ? "staleRules"
                     : describe(e),
                 );
               } finally {
@@ -62,11 +64,9 @@ export function Rules({
                   set({ ...settings, enabled: e.target.checked })
                 }
               />
-              新邮件自动加入任务中心
+              {ui.autoQueue}
             </label>
-            <p>
-              按顺序匹配第一条规则，忽略大小写。未命中时归入「未分类」。开启后，只有任务负责人可以提交该邮件的回复。
-            </p>
+            <p>{ui.classifyHint}</p>
             {settings.rules.map((rule, i) => {
               function patch(change: Partial<TaskRule>) {
                 update(
@@ -78,26 +78,26 @@ export function Rules({
               return (
                 <div className="rule" key={i}>
                   <select
-                    aria-label="匹配字段"
+                    aria-label={ui.matchField}
                     value={rule.field}
                     onChange={(e) =>
                       patch({ field: e.target.value as TaskRule["field"] })
                     }
                   >
-                    <option value="subject">主题包含</option>
-                    <option value="sender">发件人包含</option>
+                    <option value="subject">{ui.subjectContains}</option>
+                    <option value="sender">{ui.senderContains}</option>
                   </select>
                   <input
-                    aria-label="关键词"
-                    placeholder="关键词"
+                    aria-label={ui.keyword}
+                    placeholder={ui.keyword}
                     maxLength={100}
                     required
                     value={rule.contains}
                     onChange={(e) => patch({ contains: e.target.value })}
                   />
                   <input
-                    aria-label="分类"
-                    placeholder="分类名称"
+                    aria-label={ui.category}
+                    placeholder={ui.categoryName}
                     maxLength={32}
                     required
                     value={rule.category}
@@ -105,7 +105,7 @@ export function Rules({
                   />
                   <button
                     type="button"
-                    title="上移"
+                    title={ui.moveUp}
                     disabled={i === 0}
                     onClick={() => {
                       const list = [...settings.rules];
@@ -117,7 +117,7 @@ export function Rules({
                   </button>
                   <button
                     type="button"
-                    title="删除规则"
+                    title={ui.deleteRule}
                     onClick={() =>
                       update(settings.rules.filter((_, j) => i !== j))
                     }
@@ -139,14 +139,14 @@ export function Rules({
               }
             >
               <Plus />
-              添加规则
+              {ui.addRule}
             </button>
             <button className="primary" disabled={busy}>
-              保存设置
+              {ui.saveSettings}
             </button>
           </form>
         ) : (
-          !error && "读取中…"
+          !error && ui.loading
         )}
         {error && <p role="alert">{error}</p>}
       </div>

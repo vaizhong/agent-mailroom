@@ -13,8 +13,8 @@
 .queue-tools [aria-pressed="true"],
 .draft-state.pending,
 .demo-note {
-  background: #e8f0ff;
-  color: #204fa8;
+  background: var(--tint);
+  color: var(--accent);
 }
 .queue-tools [aria-pressed="true"] {
   font-weight: 600;
@@ -141,6 +141,7 @@ dialog:has(.review) {
   resize: vertical;
 }
 .review-actions {
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 .review-actions button {

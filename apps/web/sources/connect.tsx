@@ -1,3 +1,5 @@
+import { providerName } from "../i18n/domain";
+import { useCopy, useFeedback, type TextKey } from "../i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUpRight, LockKeyhole } from "lucide-react";
 import { Modal } from "../forms";
@@ -5,7 +7,6 @@ import { hasMailboxAccess } from "../agent-access";
 import { type ConsoleApi, describe } from "../api";
 import type { Agent, Mailbox } from "../../../packages/core/contracts";
 import {
-  providers,
   imapDomains,
   providerOrder,
   type MailSource,
@@ -23,8 +24,9 @@ export function ProviderPicker({
   choose: (value: Provider) => void;
   disabled?: boolean;
 }) {
+  const ui = useCopy();
   return (
-    <div className="providers" role="group" aria-label="邮箱服务商">
+    <div className="providers" role="group" aria-label={ui.providers}>
       {providerOrder.map((p) => (
         <button
           type="button"
@@ -33,7 +35,7 @@ export function ProviderPicker({
           disabled={disabled}
           onClick={() => choose(p)}
         >
-          {providers[p]}
+          {providerName(p, ui)}
         </button>
       ))}
     </div>
@@ -45,14 +47,14 @@ const hints = {
   qq: "name@qq.com",
   "163": "name@163.com",
 };
-const failure: Record<number, string> = {
-  400: "请核对邮箱地址、授权码和导入范围。",
-  409: "邮箱已存在或正在同步，请刷新后确认连接状态。",
-  422: "授权账户与填写的邮箱不一致，请填写该账户的主邮箱地址。",
-  424: "服务商拒绝授权，请确认已允许访问，或重新生成客户端授权码。",
-  429: "服务商暂时限制了请求频率，请稍后再试。",
-  502: "无法连接收件箱，请核对邮箱服务设置和服务端网络。",
-  503: "接入配置不完整，请检查服务端密钥。",
+const failure: Partial<Record<number, TextKey>> = {
+  400: "badSource",
+  409: "sourceExists",
+  422: "accountMismatch",
+  424: "permissionDenied",
+  429: "rateLimit",
+  502: "inboxUnreachable",
+  503: "keyMissing",
 };
 
 export function ConnectMailbox({
@@ -76,11 +78,12 @@ export function ConnectMailbox({
   close: () => void;
   done: (address: string, deferred: boolean) => void;
 }) {
+  const ui = useCopy();
   const [provider, choose] = useState<Provider>(
     reconnect?.provider ?? initial ?? "gmail",
   );
   const [value, setAddress] = useState(reconnect?.mailbox ?? "");
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const [busy, wait] = useState<"authorize" | "connect">();
   const controller = useRef<AbortController>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -139,8 +142,8 @@ export function ConnectMailbox({
         status
           ? (failure[status] ?? describe(e))
           : e instanceof ConsentError
-            ? e.message
-            : "连接未完成，请检查网络和服务端配置。",
+            ? e.key
+            : "connectionFailed",
       );
     } finally {
       if (!abort.signal.aborted) wait(undefined);
@@ -148,7 +151,7 @@ export function ConnectMailbox({
   }
   return (
     <Modal
-      title={reconnect ? "重新授权" : "接入已有邮箱"}
+      title={reconnect ? ui.reconnect : ui.connectMailbox}
       close={close}
       busy={busy === "connect"}
     >
@@ -165,25 +168,17 @@ export function ConnectMailbox({
           />
         )}
         <p>
-          <LockKeyhole /> 只读取{providers[provider]}
-          的收件箱。已读、归档和分派只在 Mailroom 生效，不会自动发信。
+          <LockKeyhole /> {ui.readOnly(providerName(provider, ui))}
         </p>
         {overview.demo ? (
-          <p className="notice">
-            演示环境仅使用示例邮件。请在正式或本地开发实例配置接入密钥后连接真实邮箱。
-          </p>
+          <p className="notice">{ui.demoSource}</p>
         ) : !overview.enabled ? (
-          <p className="notice">
-            请先在服务端配置 MAILROOM_SOURCE_KEY，再接入邮箱。
-          </p>
+          <p className="notice">{ui.setupKey}</p>
         ) : mismatch ? (
-          <p className="notice">
-            控制台地址与 OAuth 回调不匹配，请在接入自检中核对地址。
-          </p>
+          <p className="notice">{ui.callbackMismatch}</p>
         ) : !configured ? (
           <p className="notice">
-            请先设置 {provider === "gmail" ? "Google" : "Microsoft"} OAuth
-            应用的客户端 ID 和密钥。回调地址为{" "}
+            {ui.setupOAuth(provider === "gmail" ? "Google" : "Microsoft")}{" "}
             <code>{location.origin}/oauth</code>
           </p>
         ) : null}
@@ -193,11 +188,11 @@ export function ConnectMailbox({
             type="button"
             onClick={() => diagnose(provider)}
           >
-            查看接入自检
+            {ui.viewDiagnostics}
           </button>
         )}
         <label>
-          邮箱地址
+          {ui.emailAddress}{" "}
           <input
             type="email"
             name="mailbox"
@@ -216,12 +211,12 @@ export function ConnectMailbox({
         </label>
         {invalidDomain && (
           <small role="alert">
-            {providers[provider]} 支持 {domains.join("、")} 地址。
+            {ui.validDomains(providerName(provider, ui), ui.list(domains))}
           </small>
         )}
         {!oauth && (
           <label key={provider}>
-            客户端授权码
+            {ui.appPassword}{" "}
             <input
               type="password"
               name="code"
@@ -230,25 +225,22 @@ export function ConnectMailbox({
               minLength={6}
               maxLength={128}
               disabled={!!busy || !configured}
-              placeholder="在邮箱设置中生成的授权码"
+              placeholder={ui.appPassHint}
             />
-            <small>
-              先在{providers[provider]}开启
-              IMAP，生成专用授权码。请勿输入邮箱登录密码。
-            </small>
+            <small>{ui.imapHelp(providerName(provider, ui))}</small>
           </label>
         )}
         {!reconnect && (
           <label>
-            首次同步
+            {ui.firstSync}{" "}
             <select
               name="days"
               defaultValue="7"
               disabled={!!busy || !configured}
             >
-              <option value="0">只接收后续来信</option>
-              <option value="7">最近 7 天</option>
-              <option value="30">最近 30 天</option>
+              <option value="0">{ui.newOnly}</option>
+              <option value="7">{ui.last7}</option>
+              <option value="30">{ui.last30}</option>
             </select>
           </label>
         )}
@@ -259,30 +251,30 @@ export function ConnectMailbox({
               name="defer"
               disabled={!!busy || !configured}
             />
-            <span>先配置负责人，暂不同步。设置好 Agent 后再开始导入。</span>
+            <span>{ui.deferSync}</span>
           </label>
         )}
         {connected ? (
-          <p role="alert">此邮箱已接入。请在邮箱管理中重新授权。</p>
+          <p role="alert">{ui.alreadyConnected}</p>
         ) : (
           exists &&
           !reconnect && (
             <label key={mailbox} className="confirm-source">
               <input type="checkbox" required disabled={!!busy} />
               <span>
-                合并到已有邮箱。已有权限和任务规则将作用于导入邮件。
+                {ui.mergeNotice}{" "}
                 {grants.length > 0 &&
-                  "已授权给 " + grants.map((a) => a.name).join("、") + "。"}
+                  " " + ui.grantedTo(ui.list(grants.map((a) => a.name)))}
               </span>
             </label>
           )
         )}
         {reconnect && (
           <small>
-            保留原有邮件和同步进度。
+            {ui.keepProgress}{" "}
             {reconnect.paused && reconnect.error !== "credentials"
-              ? "授权后仍保持暂停。"
-              : "授权成功后继续同步。"}
+              ? ui.stayPaused
+              : ui.willResume}
           </small>
         )}
         {error && <p role="alert">{error}</p>}
@@ -291,12 +283,12 @@ export function ConnectMailbox({
           disabled={!configured || !!busy || connected || invalidDomain}
         >
           {busy === "connect"
-            ? "正在验证邮箱…"
+            ? ui.checkingMailbox
             : busy === "authorize"
-              ? "请在授权窗口确认…"
+              ? ui.checkPopup
               : oauth
-                ? "前往 " + providers[provider] + " 授权"
-                : "验证并连接"}
+                ? ui.authorizeProvider(providerName(provider, ui))
+                : ui.verifyConnect}
           {oauth && !busy && <ArrowUpRight />}
         </button>
       </form>

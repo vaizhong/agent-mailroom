@@ -1,0 +1,91 @@
+.workflow { background: #f4f8fb; padding-block: clamp(78px, 7vw, 122px) }
+.flow-heading { text-align: center; margin-bottom: clamp(30px, 3vw, 50px) }
+.film { max-width: 724px; margin-inline: auto }
+.chapters { display: grid; grid-template-columns: repeat(4, 1fr) }
+.chapters button {
+  display: flex; justify-content: center; align-items: baseline; gap: 10px;
+  position: relative; padding: 10px 0 16px; border-bottom: 1px solid #d9e1e9;
+  color: var(--muted); font-size: 16px; font-weight: 440; transition: color .3s;
+}
+.chapters button span { font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: .045em }
+.chapters button:hover, .chapters [aria-pressed=true] { color: var(--ink) }
+.chapters [aria-pressed=true] span { color: #b53c0e }
+.chapters button::after {
+  content: ""; position: absolute; inset: auto 0 -1px; height: 1px; background: currentColor;
+  transition: transform .35s; transform: scaleX(0);
+}
+.chapters [aria-pressed=true]::after { transform: scaleX(1) }
+.reel { margin: 0 auto; max-width: 570px }
+.vignette { padding-block: 44px 14px }
+.scene { display: grid; row-gap: 28px; align-items: center }
+.letter {
+  padding: 28px 34px; min-height: 241px; background: #fff; border-radius: 10px;
+  box-shadow: 0 1px 3px #183c6008, 0 16px 48px -14px #28476c26;
+  animation: paper-in .6s cubic-bezier(.21,.91,.26,1) both;
+  transform-origin: 50% 100%;
+}
+@keyframes paper-in {
+  from { opacity: 0; transform: perspective(1000px) translateY(30px) rotateX(14deg) rotateZ(-2deg) }
+  to { opacity: 1; transform: none }
+}
+.letter-title { display: flex; align-items: center; gap: 10px; font-size: 15px; padding-bottom: 15px; margin-bottom: 14px; border-bottom: 1px solid #e7eef4 }
+.letter-title time { color: #617185; font-size: 13px; margin-left: auto }
+.letter-title b { font-weight: 545 }
+.letter-title div span { display: block; font-size: 12px; color: #52667a }
+.monogram { display: grid; place-items: center; width: 40px; height: 40px; color: #275474; background: #dff0ff; border-radius: 50%; font-weight: 490 }
+.letter h3 { font-size: 17px; font-weight: 545; margin-bottom: 7px }
+.letter p, .action { color: var(--text); font-size: 15px; line-height: 1.8 }
+.action { display: flex; align-items: center; gap: 10px; animation: rise .56s both .2s }
+.action + .action { margin-top: 7px }
+.action:nth-child(3) { animation-delay: .58s }
+.action:nth-child(4) { animation-delay: .95s }
+.action .ic { color: #147857; stroke-width: 2.25 }
+.letter mark { padding: 2px 7px; border-radius: 6px; background: #ffebd0; color: #924309; font-size: 13px; font-weight: 450 }
+.handoff { display: flex; align-items: center; gap: 18px; font-size: 16px; font-weight: 520; margin-bottom: 12px }
+.handoff .ic { color: #e44710; animation: pass .7s .35s both; width: 26px; height: 26px }
+@keyframes pass { from { opacity: 0; translate: -14px } }
+.handoff span:last-child { animation: rise .6s both .72s }
+.recipient { color: #627182; font-size: 13px; padding-bottom: 9px }
+.signature { display: flex; align-items: center; gap: 7px; color: #087059; font-weight: 490; margin-top: 10px; font-size: 13px; animation: rise .65s 1s both }
+.subtitle { text-align: center; font-size: 15px; color: var(--text); text-wrap: balance; animation: rise .5s both }
+.transport { display: flex; align-items: center; gap: 14px }
+.transport button { display: grid; place-items: center; width: 42px; height: 44px; flex: none }
+.transport button:hover { color: #b1390f }
+.transport time { font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 500 }
+.transport input {
+  --played: 0%; appearance: none;
+  background: linear-gradient(to right, var(--ink) var(--played), #0d263c25 var(--played)) no-repeat center / 100% 2px;
+  height: 40px; width: 100%; min-width: 40px; margin: 0; cursor: pointer;
+}
+.transport input::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ink) }
+.transport input::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); border: 0 }
+.film-meta { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px }
+.theater { width: min(900px, 94vw); background: #f4f8fb }
+.theater .film { padding: 64px 36px 38px; max-width: 800px }
+.theater .close { background: transparent }
+@media (max-width: 760px) {
+  .chapters button { gap: 6px; font-size: 15px }
+  .letter { padding: 24px; min-height: 237px }
+  .vignette { padding-block: 34px 8px }
+}
+@media (max-width: 630px) {
+  .chapters button { display: grid; gap: 4px; padding: 6px 0 12px; font-size: clamp(12px, 3.5vw, 15px) }
+  .chapters button span { font-size: 11px }
+  .scene { row-gap: 21px }
+  .subtitle { min-height: 3.3em; font-size: 14px; display: grid; align-items: center }
+  .letter { padding: 20px; min-height: 246px }
+  .letter-title { padding-bottom: 11px; font-size: 14px; margin-bottom: 11px; gap: 7px }
+  .letter-title time { font-size: 11px }
+  .letter p, .action { font-size: 14px }
+  .letter h3, .handoff { font-size: 15px }
+  .transport { gap: 7px }
+  .transport button { width: 36px }
+  .transport time { font-size: 11px }
+  .theater .film { padding: 54px 18px 24px }
+  .theater .close { top: 8px; right: 10px }
+  .theater .vignette { padding-top: 24px }
+}
+@media (max-width: 360px) {
+  .letter { padding: 16px }
+  .letter p, .action, .subtitle, .letter-title { font-size: 13px }
+}

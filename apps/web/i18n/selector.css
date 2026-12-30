@@ -1,0 +1,46 @@
+.language-picker {
+  position: relative;
+  overflow: clip;
+  min-height: 40px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #46515f;
+  font-weight: 530;
+  font-size: 13px;
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+.language-picker:hover {
+  background: #1524350a;
+}
+.language-picker:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.language-picker svg:last-of-type {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+}
+.language-picker select {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  height: 100%;
+}
+.nav-support .language-picker {
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 470;
+}
+.extra-links .language-picker {
+  gap: 12px;
+  font-size: 16px;
+  min-height: 46px;
+}

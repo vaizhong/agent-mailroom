@@ -1,3 +1,4 @@
+import { useCopy } from "../i18n";
 import { useEffect, useState, useRef } from "react";
 import {
   ChevronDown,
@@ -38,6 +39,7 @@ export function Letter({
   busy: boolean;
   version: number;
 }) {
+  const ui = useCopy();
   const [expanded, toggle] = useState(initial);
   const article = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -56,14 +58,17 @@ export function Letter({
     >
       <button
         aria-expanded={expanded}
+        title={expanded ? ui.hideDetails : ui.showDetails}
         className="letter-head"
         onClick={() => toggle(!expanded)}
       >
         <Correspondent address={item.peer} outgoing={!incoming} />
         <span className="letter-who">
-          <b dir="auto">{incoming ? item.peer : "发给 " + item.peer}</b>
+          <b dir="auto">{incoming ? item.peer : ui.toPeer(item.peer)}</b>
           <small>
-            {incoming ? "收件人" : labels[item.state as keyof typeof labels]}
+            {incoming
+              ? ui.recipient
+              : ui[labels[item.state as keyof typeof labels]]}
             <AccountDot address={mailbox} />
             <span className="conversation-mailbox" title={mailbox}>
               {mailbox}
@@ -71,10 +76,10 @@ export function Letter({
             {item.task && !expanded && (
               <span className="collapsed-task">
                 <ClipboardCheck />
-                有任务
+                {ui.hasTask}
               </span>
             )}
-            {item.files && <Paperclip aria-label="有附件" />}
+            {item.files && <Paperclip aria-label={ui.hasAttachment} />}
           </small>
         </span>
         <MessageTime at={item.at} full />
@@ -109,7 +114,7 @@ export function Letter({
                     onClick={() => task()}
                   >
                     <UserPlus />
-                    创建任务并分派
+                    {ui.createTask}
                   </button>
                 ) : (
                   <button
@@ -117,7 +122,9 @@ export function Letter({
                     onClick={review}
                   >
                     <Send />
-                    {item.state === "pending" ? "审阅草稿" : "审批记录"}
+                    {item.state === "pending"
+                      ? ui.reviewDraft
+                      : ui.approvalHistory}
                   </button>
                 )}
               </footer>

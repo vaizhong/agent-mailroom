@@ -1,3 +1,4 @@
+import { useCopy, useFeedback, type TextKey } from "../i18n";
 import "./style.css";
 import { useEffect, useState } from "react";
 import { FlaskConical, Pause, Play, Plus } from "lucide-react";
@@ -13,7 +14,7 @@ import { ConsoleApi, describe } from "../api";
 import { MailboxPicker } from "../mailbox-picker";
 import { Modal } from "../forms";
 import { RuleEditor } from "./editor";
-import { RuleList } from "./rule-list";
+import { RuleList, type RuleAction } from "./rule-list";
 import { RulePreview } from "./preview";
 import { Runs } from "./runs";
 
@@ -26,19 +27,19 @@ type Props = {
   select: (address: string) => void;
   jump: (target: MailTarget) => void;
 };
-const tabs = { rules: "规则", waiting: "待执行", runs: "运行记录" };
-const issues: Record<number, string> = {
-  400: "请检查规则名称、发件人、处理动作和时间范围。",
-  409: "此邮箱的规则已变化，请关闭窗口并刷新后再编辑。",
-  412: "请检查当前自动回复模式，重新核对启用的模板。",
-  422: "有负责人已过期或无本邮箱的任务权限，请重新选择。",
+const tabs = { rules: "rules", waiting: "waiting", runs: "runs" } as const;
+const issues: Partial<Record<number, TextKey>> = {
+  400: "badRule",
+  409: "rulesChanged",
+  412: "replyModeChanged",
+  422: "ownerInvalid",
 };
 function replies(config: AutomationConfig) {
   return config.enabled ? config.rules.filter((r) => r.enabled && r.reply) : [];
 }
 interface Proposal {
   config: AutomationConfig;
-  action: string;
+  action: RuleAction;
   cancelling: boolean;
 }
 
@@ -51,6 +52,7 @@ export function AutomationCenter({
   select,
   jump,
 }: Props) {
+  const ui = useCopy();
   const [config, set] = useState<AutomationSettings>();
   const [tab, view] = useState<keyof typeof tabs>("rules");
   const [editing, edit] = useState<number>();
@@ -58,8 +60,8 @@ export function AutomationCenter({
   const [proposal, review] = useState<Proposal>();
   const [version, refresh] = useState(0);
   const [busy, wait] = useState(false);
-  const [notice, say] = useState("");
-  const [error, fail] = useState("");
+  const [notice, say] = useFeedback();
+  const [error, fail] = useFeedback();
   useEffect(() => {
     if (!mailbox) return;
     const c = new AbortController();
@@ -75,8 +77,9 @@ export function AutomationCenter({
     return () => c.abort();
   }, [api, mailbox, tick, version]);
 
-  if (!mailbox) return <div className="panel empty">请先创建邮箱</div>;
-  if (!config) return error ? <p role="alert">{error}</p> : <p>读取规则中…</p>;
+  if (!mailbox) return <div className="panel empty">{ui.needMailbox}</div>;
+  if (!config)
+    return error ? <p role="alert">{error}</p> : <p>{ui.loadingRules}</p>;
   const current = config,
     address = mailbox;
   const enabled = current.rules.filter((r) => r.enabled).length;
@@ -99,11 +102,7 @@ export function AutomationCenter({
       set(saved);
       review(undefined);
       dismiss();
-      say(
-        saved.enabled
-          ? "已保存，仅处理新来信。"
-          : "已保存。当前邮箱的自动化已暂停。",
-      );
+      say(saved.enabled ? "savedRules" : "savedPaused");
     } catch (e) {
       const status = (e as { status: number }).status;
       fail(issues[status] ?? describe(e));
@@ -113,7 +112,7 @@ export function AutomationCenter({
   }
   function propose(
     rules: AutomationRule[],
-    action = "保存规则",
+    action: RuleAction = "saveRule",
     on = current.enabled,
   ) {
     const updated = { rules, enabled: on, revision: current.revision };
@@ -127,8 +126,8 @@ export function AutomationCenter({
     say("");
     const templates = replies(updated);
     if (templates.some((r) => r.reply?.mode !== mode))
-      return fail("当前发信配置和模板不一致，请先停用或重新编辑相关回复规则。");
-    if (action === "删除规则" || cancelling || templates.length)
+      return fail("templateConflict");
+    if (action === "deleteRule" || cancelling || templates.length)
       review({ config: updated, action, cancelling });
     else void save(updated);
   }
@@ -148,21 +147,21 @@ export function AutomationCenter({
           onClick={() => open(config.rules.length)}
         >
           <Plus />
-          新建规则
+          {ui.newRule}
         </button>
       </div>
       <div className="panel auto-overview">
         <div className="auto-summary">
           <span className={"auto-dot" + (config.enabled ? " active" : "")} />
           <div>
-            <h3>{config.enabled ? "自动化已开启" : "自动化已暂停"}</h3>
+            <h3>{config.enabled ? ui.automationOn : ui.automationOff}</h3>
             <p>
-              {enabled} 条启用规则 ·{" "}
+              {ui.activeRules(enabled)} ·{" "}
               {mode === "demo"
-                ? "仅模拟发信"
+                ? ui.demoOnly
                 : mode === "resend"
-                  ? "允许真实模板回复"
-                  : "模板发信未开通"}
+                  ? ui.liveReplies
+                  : ui.repliesOff}
             </p>
           </div>
         </div>
@@ -172,13 +171,13 @@ export function AutomationCenter({
           onClick={() =>
             propose(
               config.rules,
-              config.enabled ? "暂停自动化" : "开启自动化",
+              config.enabled ? "pauseAutomation" : "enableAutomation",
               !config.enabled,
             )
           }
         >
           {config.enabled ? <Pause /> : <Play />}
-          {config.enabled ? "暂停" : "开启自动化"}
+          {config.enabled ? ui.pause : ui.enableAutomation}
         </button>
       </div>
       {notice && (
@@ -201,7 +200,7 @@ export function AutomationCenter({
                 refresh((n) => n + 1);
               }}
             >
-              {tabs[k]}{" "}
+              {ui[tabs[k]]}{" "}
               {k === "rules"
                 ? config.rules.length
                 : k === "waiting"
@@ -212,7 +211,7 @@ export function AutomationCenter({
           {tab === "rules" && !!enabled && (
             <button className="auto-test" onClick={() => show(true)}>
               <FlaskConical />
-              试算规则
+              {ui.testRules}
             </button>
           )}
         </div>
@@ -248,13 +247,13 @@ export function AutomationCenter({
         />
       )}
       {preview && (
-        <Modal title="试算规则" close={() => show(false)}>
+        <Modal title={ui.testRules} close={() => show(false)}>
           <RulePreview agents={agents} rules={config.rules} />
         </Modal>
       )}
       {proposal && (
         <Modal
-          title={proposal.action}
+          title={ui[proposal.action]}
           busy={busy}
           close={() => {
             review(undefined);
@@ -263,27 +262,21 @@ export function AutomationCenter({
         >
           <div className="stack auto-confirm">
             <b>{mailbox}</b>
-            {proposal.action === "删除规则" && (
+            {proposal.action === "deleteRule" && (
               <p>
-                将删除「
-                {
-                  config.rules.find((r) => !proposal.config.rules.includes(r))
-                    ?.name
-                }
-                」。已有邮件和任务将保留。
+                {ui.deleteWarning(
+                  config.rules.find((r) => !proposal.config.rules.includes(r))!
+                    .name,
+                )}
               </p>
             )}
             {proposal.cancelling && (
-              <p className="notice">
-                修改或停用规则会取消该规则尚未执行的提醒和交接。暂停整个邮箱会取消全部后续安排。
-              </p>
+              <p className="notice">{ui.cancelWarning}</p>
             )}
             {!!candidate?.length && (
               <>
                 <p className={mode === "resend" ? "notice" : ""}>
-                  {mode === "resend"
-                    ? "以下模板会直接发送，无需逐封审批。请核对收件人和全文。"
-                    : "以下规则仅模拟自动回复，不会对外发信。"}
+                  {mode === "resend" ? ui.liveWarning : ui.simulationWarning}
                 </p>
                 {candidate.map((r) => (
                   <section className="preview-result" key={r.name}>
@@ -300,15 +293,15 @@ export function AutomationCenter({
             <button
               disabled={busy}
               className={
-                "primary" + (proposal.action === "删除规则" ? " danger" : "")
+                "primary" + (proposal.action === "deleteRule" ? " danger" : "")
               }
               onClick={() => save(proposal.config)}
             >
               {busy
-                ? "保存中…"
+                ? ui.saving
                 : candidate?.length && mode === "resend"
-                  ? "确认并允许自动发信"
-                  : "确认" + proposal.action}
+                  ? ui.confirmLive
+                  : ui[proposal.action]}
             </button>
           </div>
         </Modal>

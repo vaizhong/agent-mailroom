@@ -1,14 +1,15 @@
+import { useCopy, useFeedback } from "./i18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { RefreshCw } from "lucide-react";
 import { Modal } from "./forms";
 import type { InboundSettings } from "../../packages/core/contracts";
-import { ConsoleApi, describe, stamp } from "./api";
+import { ConsoleApi, describe } from "./api";
 const states = {
-  pending: "待投递",
-  delivered: "已送达",
-  failed: "失败",
-  cancelled: "已取消",
-};
+  pending: "queued",
+  delivered: "delivered",
+  failed: "failed",
+  cancelled: "cancelled",
+} as const;
 
 export function Inbound({
   api,
@@ -19,8 +20,9 @@ export function Inbound({
   mailbox: string;
   close: () => void;
 }) {
+  const ui = useCopy();
   const [data, set] = useState<InboundSettings>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const [tick, refresh] = useState(0);
   const [busy, wait] = useState(false);
   useEffect(() => {
@@ -52,7 +54,7 @@ export function Inbound({
     } catch (e) {
       fail(
         (e as { status?: number }).status === 409
-          ? "通知目标已变更，请重新打开设置并确认"
+          ? "destinationChanged"
           : describe(e),
       );
     } finally {
@@ -60,7 +62,7 @@ export function Inbound({
     }
   }
   return (
-    <Modal title="收信设置" close={close}>
+    <Modal title={ui.inboundSettings} close={close}>
       <div className="stack inbound">
         <b>{mailbox}</b>
         {error && <p role="alert">{error}</p>}
@@ -73,12 +75,9 @@ export function Inbound({
                   name="attachments"
                   defaultChecked={data.attachments}
                 />
-                保存新邮件附件
+                {ui.saveFiles}
               </label>
-              <p>
-                单个文件上限 512 KiB，每封合计 2
-                MiB。关闭后已保存的附件仍可访问。
-              </p>
+              <p>{ui.fileLimits}</p>
             </section>
             <section>
               <label className="check">
@@ -88,23 +87,17 @@ export function Inbound({
                   disabled={!data.host}
                   defaultChecked={data.notify}
                 />
-                Webhook 新邮件通知
+                {ui.webhook}
               </label>
-              <p>
-                {data.host
-                  ? "仅向 " +
-                    data.host +
-                    " 发送邮箱、邮件 ID 和收件时间。关闭会取消待投递的通知。"
-                  : "请在 Worker 中配置 WEBHOOK_URL 和 WEBHOOK_SECRET 后再启用。"}
-              </p>
+              <p>{data.host ? ui.webhookData(data.host) : ui.webhookSetup}</p>
             </section>
             {data.deliveries.length > 0 && (
               <section>
                 <header>
-                  <strong>最近投递</strong>
+                  <strong>{ui.recentDeliveries}</strong>
                   <button
                     type="button"
-                    title="刷新记录"
+                    title={ui.refreshLog}
                     onClick={() => refresh((n) => n + 1)}
                   >
                     <RefreshCw />
@@ -113,11 +106,11 @@ export function Inbound({
                 <div className="delivery-log">
                   {data.deliveries.map((d) => (
                     <div key={d.message} title={d.message}>
-                      <time>{stamp(d.received)}</time>
-                      <span>{states[d.state]}</span>
-                      <span>{d.attempts} 次</span>
+                      <time>{ui.stamp(d.received)}</time>
+                      <span>{ui[states[d.state]]}</span>
+                      <span>{ui.attempts(d.attempts)}</span>
                       <span>
-                        {d.status === 0 ? "网络异常" : (d.status ?? "—")}
+                        {d.status === 0 ? ui.networkError : (d.status ?? "—")}
                       </span>
                     </div>
                   ))}
@@ -125,11 +118,11 @@ export function Inbound({
               </section>
             )}
             <button disabled={busy} className="primary">
-              {busy ? "保存中…" : "保存设置"}
+              {busy ? ui.saving : ui.saveSettings}
             </button>
           </form>
         ) : (
-          !error && "加载中…"
+          !error && ui.loading
         )}
       </div>
     </Modal>

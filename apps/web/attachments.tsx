@@ -1,3 +1,4 @@
+import { useCopy, useFeedback } from "./i18n";
 import { useState } from "react";
 import { Download, Paperclip } from "lucide-react";
 import type { FileInfo } from "../../packages/core/contracts";
@@ -14,8 +15,9 @@ export function Attachments({
   mailbox: string;
   files: FileInfo[];
 }) {
+  const ui = useCopy();
   const [busy, setBusy] = useState<number>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   async function save(part: number) {
     setBusy(part);
     fail("");
@@ -37,7 +39,7 @@ export function Attachments({
     }
   }
   return (
-    <section className="files" aria-label="附件">
+    <section className="files" aria-label={ui.attachments}>
       {files.map((f) => (
         <button
           className="file"
@@ -51,12 +53,12 @@ export function Attachments({
           <small>{Math.ceil(f.size / 1024)} KB</small>
           {f.available ? (
             busy === f.part ? (
-              "下载中"
+              ui.downloading
             ) : (
               <Download />
             )
           ) : (
-            <small>超限未保存</small>
+            <small>{ui.overLimit}</small>
           )}
         </button>
       ))}

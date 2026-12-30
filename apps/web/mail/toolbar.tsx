@@ -1,3 +1,4 @@
+import { useCopy } from "../i18n";
 import {
   Archive,
   ArchiveRestore,
@@ -33,37 +34,34 @@ export function Toolbar({
   change: (action: MailAction) => void;
   editTags: () => void;
 }) {
+  const ui = useCopy();
   return (
     <div className="thread-actions">
       <button
         onClick={back}
-        title={origin ? "返回" + origin : "返回列表"}
-        aria-label={origin ? "返回" + origin : "返回列表"}
+        title={origin ? ui.backTo(origin) : ui.backList}
+        aria-label={origin ? ui.backTo(origin) : ui.backList}
         className="thread-back"
       >
         <ArrowLeft />
-        <span>{origin ?? "邮件列表"}</span>
+        <span>{origin ?? ui.messageList}</span>
       </button>
       {step && position >= 0 && (
         <div className="thread-step">
-          <span
-            aria-label={
-              "第 " + (position + 1) + " 个会话，共载入 " + length + " 个"
-            }
-          >
+          <span aria-label={ui.threadPosition(position + 1, length)}>
             {position + 1} / {length}
           </span>
           <button
-            title="上一会话 (K)"
-            aria-label="上一会话"
+            title={ui.previous + " (K)"}
+            aria-label={ui.previous}
             disabled={position === 0}
             onClick={() => step(-1)}
           >
             <ChevronLeft />
           </button>
           <button
-            title="下一会话 (J)"
-            aria-label="下一会话"
+            title={ui.next + " (J)"}
+            aria-label={ui.next}
             disabled={position === length - 1}
             onClick={() => step(1)}
           >
@@ -72,42 +70,60 @@ export function Toolbar({
         </div>
       )}
       {data && (
-        <div className="thread-tools" role="group" aria-label="邮件操作">
+        <div className="thread-tools" role="group" aria-label={ui.mailActions}>
           <button
             disabled={busy}
-            title={data.starred ? "取消星标" : "添加星标"}
+            aria-label={data.starred ? ui.unstar : ui.star}
+            title={data.starred ? ui.unstar : ui.star}
             aria-pressed={data.starred}
             className={data.starred ? "gold" : ""}
             onClick={() => change({ action: data.starred ? "unstar" : "star" })}
           >
             <Star />
-            <span>{data.starred ? "已星标" : "星标"}</span>
+            <span>{data.starred ? ui.starredState : ui.starAction}</span>
           </button>
-          <button disabled={busy} title="编辑标签" onClick={editTags}>
+          <button
+            disabled={busy}
+            aria-label={ui.editLabels}
+            title={ui.editLabels}
+            onClick={editTags}
+          >
             <Tag />
-            <span>标签</span>
+            <span>{ui.labels}</span>
           </button>
           {!!data.through && (
             <>
               <button
                 disabled={busy}
-                title={data.unread ? "标为已读" : "标为未读"}
+                aria-label={data.unread ? ui.markRead : ui.markUnread}
+                title={data.unread ? ui.markRead : ui.markUnread}
                 onClick={() =>
                   change({ action: data.unread ? "read" : "unread" })
                 }
               >
                 {data.unread ? <MailOpen /> : <Mail />}
-                <span>{data.unread ? "标为已读" : "标为未读"}</span>
+                <span className="tool-long">
+                  {data.unread ? ui.markRead : ui.markUnread}
+                </span>
+                <span className="tool-short">
+                  {data.unread ? ui.readShort : ui.unreadShort}
+                </span>
               </button>
               <button
                 disabled={busy}
-                title={data.archived ? "移回收件箱" : "归档"}
+                aria-label={data.archived ? ui.restore : ui.archive}
+                title={data.archived ? ui.restore : ui.archive}
                 onClick={() =>
                   change({ action: data.archived ? "restore" : "archive" })
                 }
               >
                 {data.archived ? <ArchiveRestore /> : <Archive />}
-                <span>{data.archived ? "移回收件箱" : "归档"}</span>
+                <span className="tool-long">
+                  {data.archived ? ui.restore : ui.archive}
+                </span>
+                <span className="tool-short">
+                  {data.archived ? ui.restoreShort : ui.archive}
+                </span>
               </button>
             </>
           )}

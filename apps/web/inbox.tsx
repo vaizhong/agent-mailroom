@@ -1,7 +1,8 @@
+import { useCopy, useFeedback } from "./i18n";
 import { useEffect, useState } from "react";
 import type { Message, Draft } from "../../packages/core/contracts";
 import { Attachments } from "./attachments";
-import { ConsoleApi, describe, stamp } from "./api";
+import { ConsoleApi, describe } from "./api";
 
 type Source = { api: ConsoleApi; mailbox: string; id: string };
 export function Incoming({
@@ -10,8 +11,9 @@ export function Incoming({
   id,
   header = false,
 }: Source & { header?: boolean }) {
+  const ui = useCopy();
   const [message, set] = useState<Message>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const [busy, wait] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -50,7 +52,7 @@ export function Incoming({
             <>
               <h2>{message.subject}</h2>
               <p>
-                {message.sender} · {stamp(message.received)}
+                {message.sender} · {ui.stamp(message.received)}
               </p>
             </>
           )}
@@ -63,23 +65,24 @@ export function Incoming({
             />
           )}
           <div dir="auto" className="body">
-            {message.content || "没有可显示的文本正文"}
+            {message.content || ui.emptyBody}
           </div>
           {message.nextOffset !== null && (
             <button className="outline" disabled={busy} onClick={more}>
-              继续阅读
+              {ui.readMore}
             </button>
           )}
         </>
       ) : (
-        !error && "加载中…"
+        !error && ui.loading
       )}
     </>
   );
 }
 export function Outgoing({ api, id }: Pick<Source, "api" | "id">) {
+  const ui = useCopy();
   const [draft, set] = useState<Draft>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   useEffect(() => {
     const c = new AbortController();
     api
@@ -95,8 +98,8 @@ export function Outgoing({ api, id }: Pick<Source, "api" | "id">) {
     <>
       <small>
         {draft.automation
-          ? "自动回复 · " + draft.automation
-          : draft.name + " 拟稿"}{" "}
+          ? ui.autoReply + " · " + draft.automation
+          : ui.draftBy(draft.name)}{" "}
         · {draft.mailbox} → {draft.to}
       </small>
       <div dir="auto" className="body">
@@ -105,6 +108,6 @@ export function Outgoing({ api, id }: Pick<Source, "api" | "id">) {
       {draft.reason && <p>{draft.reason}</p>}
     </>
   ) : (
-    "加载中…"
+    ui.loading
   );
 }

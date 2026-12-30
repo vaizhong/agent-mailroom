@@ -1,3 +1,5 @@
+import { defaultCategory } from "./i18n/domain";
+import { useCopy, useFeedback } from "./i18n";
 import { useEffect, useState, useRef } from "react";
 import { Send, X } from "lucide-react";
 import { Toolbar } from "./mail/toolbar";
@@ -31,9 +33,10 @@ function TagEditor({
   close: () => void;
   error: string;
 }) {
+  const ui = useCopy();
   const [value, set] = useState("");
   return (
-    <Modal title="会话标签" busy={busy} close={close}>
+    <Modal title={ui.threadLabels} busy={busy} close={close}>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -46,15 +49,15 @@ function TagEditor({
       >
         <div className="tag-form">
           <input
-            placeholder="输入新标签"
-            aria-label="标签名称"
+            placeholder={ui.newLabel}
+            aria-label={ui.labelName}
             autoFocus
             maxLength={32}
             value={value}
             onChange={(e) => set(e.target.value)}
           />
           <button className="primary" disabled={busy || !value.trim()}>
-            添加
+            {ui.add}
           </button>
         </div>
         <div className="tag-list">
@@ -83,7 +86,7 @@ function TagEditor({
           onClick={close}
           disabled={busy}
         >
-          完成
+          {ui.done}
         </button>
       </form>
     </Modal>
@@ -119,16 +122,17 @@ export function ConversationView({
   position?: number;
   length?: number;
 }) {
+  const ui = useCopy();
   const { id, mailbox } = target;
   const [data, set] = useState<ThreadDetail>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const [busy, wait] = useState(false);
   const [modal, open] = useState<
     "labels" | { type: "task" | "draft"; id: string; assign?: boolean }
   >();
   const [version, bump] = useState(0);
   const opened = useRef(false);
-  const [notice, notify] = useState("");
+  const [notice, notify] = useFeedback();
   const url = "threads/" + id;
   useEffect(() => {
     const c = new AbortController();
@@ -200,7 +204,7 @@ export function ConversationView({
       try {
         await api.taskAction(mailbox, item.id, {
           action: "create",
-          category: "未分类",
+          category: defaultCategory,
         });
         set(
           (prev) =>
@@ -214,7 +218,7 @@ export function ConversationView({
         refresh();
       } catch (e) {
         if ((e as { status?: number }).status === 409) {
-          fail("请先处理待审回复，或刷新查看已有任务。");
+          fail("taskConflict");
           bump((n) => n + 1);
         } else fail(describe(e));
         return;
@@ -246,7 +250,7 @@ export function ConversationView({
   const pending = data?.items.find((item) => item.state === "pending");
   const current = data?.items.find((i) => i.id === id) ?? data?.items[0];
   return (
-    <section className="conversation" aria-label="会话详情">
+    <section className="conversation" aria-label={ui.threadDetails}>
       <Toolbar
         origin={origin}
         back={back}
@@ -276,7 +280,7 @@ export function ConversationView({
                     onClick={() => open({ type: "draft", id: pending.id })}
                   >
                     <Send />
-                    审阅草稿
+                    {ui.reviewDraft}
                   </button>
                 )}
                 {data.labels.length > 0 && (
@@ -307,12 +311,12 @@ export function ConversationView({
             ))}
             {data.next && (
               <button className="more" disabled={busy} onClick={older}>
-                查看更早的邮件
+                {ui.olderMessages}
               </button>
             )}
           </div>
         ) : (
-          !error && <p className="center">正在打开会话…</p>
+          !error && <p className="center">{ui.openingThread}</p>
         )}
       </div>
       {modal === "labels" && data ? (
@@ -332,7 +336,7 @@ export function ConversationView({
           assignOnly={modal.assign}
           close={() => open(undefined)}
           changed={() => {
-            notify("任务与审批状态已更新");
+            notify("taskUpdated");
             sync();
           }}
         />

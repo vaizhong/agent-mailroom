@@ -1,3 +1,7 @@
+import { useCopy, useFeedback } from "./i18n";
+import "./login.css";
+import { LoginArt } from "./login-art";
+import { LanguageSelector } from "./i18n/selector";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, CircleHelp, Eye, EyeOff } from "lucide-react";
 import { ConsoleApi, describe } from "./api";
@@ -5,13 +9,7 @@ import { ConsoleApi, describe } from "./api";
 export function Brand() {
   return (
     <div className="brand">
-      <svg className="brand-plane" viewBox="0 0 42 38" aria-hidden="true">
-        <path
-          fill="#f65320"
-          d="M0 13.8 41.5 0 14.9 19.7zM16.8 21.7 41.5 0 29.7 35.8 22 27z"
-        />
-        <path fill="#c7340c" d="m16.8 21.7.1 12.1 5.1-6.8z" />
-      </svg>
+      <img className="brand-plane" src="/assets/mark.svg" alt="" />
       Agent Mailroom
     </div>
   );
@@ -27,15 +25,16 @@ function Login({
   enter: (api: ConsoleApi) => void;
   message: string;
 }) {
+  const ui = useCopy();
   const [busy, wait] = useState(false);
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const [visible, reveal] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
     const data = new FormData(e.currentTarget);
     const token = String(data.get("token")).trim();
-    if (!/^[!-~]{32,256}$/.test(token)) return fail("请粘贴完整的管理员令牌。");
+    if (!/^[!-~]{32,256}$/.test(token)) return fail("tokenIncomplete");
     wait(true);
     fail("");
     try {
@@ -44,8 +43,7 @@ function Login({
         await api.session("POST");
         api = new ConsoleApi();
       }
-      if ((await api.me()).scope !== "admin")
-        return fail("请使用管理员令牌，Agent 密钥无法登录。");
+      if ((await api.me()).scope !== "admin") return fail("adminOnly");
       if (api.remembered) localStorage.setItem(saved, "1");
       enter(api);
     } catch (err) {
@@ -56,23 +54,30 @@ function Login({
   }
   return (
     <main className="login">
-      <form className="card stack" onSubmit={submit}>
+      <header>
         <Brand />
-        <h1>登录邮箱</h1>
+        <LanguageSelector />
+      </header>
+      <LoginArt />
+      <form className="login-form stack" onSubmit={submit}>
+        <div className="login-intro">
+          <h1>{ui.signIn}</h1>
+          <p>{ui.signInHelp}</p>
+        </div>
         <input
           type="hidden"
           name="username"
           value="admin"
           autoComplete="username"
         />
-        <label htmlFor="token">管理员令牌</label>
+        <label htmlFor="token">{ui.adminToken}</label>
         <div className="login-token">
           <input
             id="token"
             autoFocus
             type={visible ? "text" : "password"}
             name="token"
-            placeholder="粘贴管理员令牌"
+            placeholder={ui.pasteToken}
             required
             autoComplete="current-password"
             spellCheck={false}
@@ -80,7 +85,7 @@ function Login({
           />
           <button
             type="button"
-            aria-label={visible ? "隐藏令牌" : "显示令牌"}
+            aria-label={visible ? ui.hideToken : ui.showToken}
             onClick={() => reveal(!visible)}
           >
             {visible ? <EyeOff /> : <Eye />}
@@ -89,24 +94,20 @@ function Login({
         {location.protocol === "https:" && (
           <label className="check">
             <input name="remember" type="checkbox" />
-            在此设备保持登录 8 小时
+            {ui.rememberDevice}
           </label>
         )}
         {(error || message) && <p role="alert">{error || message}</p>}
         <button disabled={busy} className="primary">
-          {busy ? "正在验证…" : "进入邮箱"}
+          {busy ? ui.verifying : ui.enterInbox}
           <ArrowRight />
         </button>
         <details>
           <summary>
             <CircleHelp />
-            在哪找到令牌？
+            {ui.tokenLocation}
           </summary>
-          <p>
-            本地运行请查看启动终端显示的文件位置。命令行部署请打开
-            .mailroom/production.secrets.json。按钮部署请使用配置时填写的
-            ADMIN_TOKEN。
-          </p>
+          <p>{ui.tokenHelp}</p>
         </details>
       </form>
     </main>
@@ -118,11 +119,12 @@ export function SignIn({
 }: {
   children: (api: ConsoleApi, exit: () => void) => ReactNode;
 }) {
+  const ui = useCopy();
   const [api, enter] = useState<ConsoleApi>();
   const [checking, check] = useState(
     () => location.protocol === "https:" && localStorage.getItem(saved) === "1",
   );
-  const [message, notify] = useState("");
+  const [message, notify] = useFeedback();
   const [leaving, leave] = useState(false);
   function clear() {
     localStorage.removeItem(saved);
@@ -131,7 +133,7 @@ export function SignIn({
   }
   function expired() {
     clear();
-    notify("登录已过期，请重新登录。");
+    notify("sessionExpired");
   }
   useEffect(() => {
     if (!checking) return;
@@ -172,7 +174,7 @@ export function SignIn({
       clear();
       notify("");
     } catch {
-      notify("退出失败，请检查连接后重试");
+      notify("signOutFailed");
     } finally {
       leave(false);
     }
@@ -180,7 +182,7 @@ export function SignIn({
   if (checking)
     return (
       <main className="login" role="status">
-        正在恢复登录…
+        {ui.restoreSession}
       </main>
     );
   if (!api)

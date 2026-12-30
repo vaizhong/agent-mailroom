@@ -1,29 +1,5 @@
-.login-token,
 .switch-search {
   position: relative;
-}
-.login-token {
-  margin-top: -9px;
-}
-.login-token input {
-  padding-right: 46px;
-}
-.login-token button {
-  position: absolute;
-  right: 2px;
-  top: 2px;
-  bottom: 2px;
-  color: var(--muted);
-}
-.login .check {
-  font-weight: 400;
-  padding: 0;
-}
-.login .card {
-  min-width: 0;
-}
-.login .brand {
-  margin-bottom: 4px;
 }
 .logout-retry {
   position: fixed;
@@ -192,12 +168,6 @@ kbd {
     display: none;
   }
 
-  .login {
-    padding: 16px;
-  }
-  .login .card {
-    padding: 24px 20px;
-  }
   .manage-query {
     padding: 12px;
   }

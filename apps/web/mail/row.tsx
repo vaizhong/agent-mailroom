@@ -1,3 +1,4 @@
+import { useCopy } from "../i18n";
 import { Bot, ClipboardCheck, Paperclip, Star } from "lucide-react";
 import type { Conversation } from "../../../packages/core/threads";
 import { labels } from "../outbox";
@@ -16,12 +17,13 @@ export function Row({
   open: () => void;
   star: () => void;
 }) {
+  const ui = useCopy();
   const incoming = item.state === "received";
   const state =
     !incoming && item.state !== "pending"
-      ? labels[item.state as keyof typeof labels]
+      ? ui[labels[item.state as keyof typeof labels]]
       : undefined;
-  const flag = item.starred ? "取消星标" : "添加星标";
+  const flag = item.starred ? ui.unstar : ui.star;
   return (
     <div
       className={
@@ -36,14 +38,17 @@ export function Row({
         <span className="sender-mark">
           <Correspondent address={item.peer} outgoing={!incoming} />
           {item.unread && (
-            <i className="unread-dot" role="img" aria-label="未读" />
+            <i className="unread-dot" role="img" aria-label={ui.unread} />
           )}
         </span>
         <span className="mail-copy">
           <span className="mail-peer">
-            <b dir="auto">{incoming ? item.peer : "发给 " + item.peer}</b>
+            <b dir="auto">{incoming ? item.peer : ui.toPeer(item.peer)}</b>
             {item.count > 1 && (
-              <span className="thread-count" title={item.count + " 封邮件"}>
+              <span
+                className="thread-count"
+                title={ui.messageCount(item.count)}
+              >
                 {item.count}
               </span>
             )}
@@ -51,7 +56,7 @@ export function Row({
           </span>
           <strong dir="auto">{item.subject}</strong>
           <span dir="auto" className="excerpt">
-            {item.preview || "无文本正文"}
+            {item.preview || ui.noPreview}
           </span>
           <span className="chips">
             {account && (
@@ -64,10 +69,11 @@ export function Row({
                 <span>{account}</span>
               </small>
             )}
-            {item.files && <Paperclip aria-label="有附件" />}
+            {item.files && <Paperclip aria-label={ui.hasAttachment} />}
             {!!item.pending && (
               <small className="waiting">
-                待审批{item.pending > 1 ? " " + item.pending : ""}
+                {ui.pending}
+                {item.pending > 1 ? " " + item.pending : ""}
               </small>
             )}
             {state && <small>{state}</small>}
@@ -76,19 +82,19 @@ export function Row({
                 className="has-task"
                 title={
                   item.ownerName
-                    ? "在办任务负责人 · " + item.ownerName
-                    : "有 " + item.taskCount + " 个任务"
+                    ? ui.ownerHint(item.ownerName)
+                    : ui.taskCount(item.taskCount)
                 }
               >
                 {item.ownerName ? <Bot /> : <ClipboardCheck />}
                 <span>
-                  {item.ownerName || "任务"}
+                  {item.ownerName || ui.task}
                   {item.taskCount > 1 ? " · " + item.taskCount : ""}
                 </span>
               </small>
             )}
             {!!item.labels.length && (
-              <small className="row-label" title={item.labels.join("、")}>
+              <small className="row-label" title={ui.list(item.labels)}>
                 <span>{item.labels[0]}</span>
                 {item.labels.length > 1 && "+" + (item.labels.length - 1)}
               </small>

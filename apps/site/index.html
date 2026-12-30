@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="{{languageCode}}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#ecf6fd">
+    <meta name="description" content="{{description}}">
+    <meta property="og:site_name" content="Agent Mailroom">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{title}}">
+    <meta property="og:description" content="{{description}}">
+    {{alternateLinks}}
+    {{detectLanguage}}
+    <title>{{title}}</title>
+    <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+    <link rel="preload" href="./assets/sky.webp" as="image">
+    <link rel="stylesheet" href="./site.css">
+    <script src="./site.js" defer></script>
+  </head>
+  <body>
+    <svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+      <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+      <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.7v14.6L19.5 12z" fill="currentColor" stroke-linejoin="round"/></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.3"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+      <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2.2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></symbol>
+      <symbol id="open" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 6 6L21 6"/></symbol>
+      <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
+      <symbol id="loop" viewBox="0 0 24 24"><path d="M4 11a8.5 8.5 0 1 1 2 7M4 5v6h6"/></symbol>
+    </svg>
+    <a class="skip" href="#product">{{skip}}</a>
+    <header class="mast">
+      <div class="wrap navigation">
+        <a class="brand" href="#home"><img src="./assets/mark.svg" alt="" width="40" height="36">Agent Mailroom</a>
+        <nav id="nav" aria-label="{{navigation}}">
+          <a href="#product">{{product}}</a>
+          <a href="#workflow">{{workflow}}</a>
+          <a href="#developers">{{developers}}</a>
+          <a href="{{documentation}}" hreflang="{{docLanguage}}" target="_blank" rel="noopener">{{docs}}<svg class="ic"><use href="#out"/></svg></a>
+        </nav>
+        <div class="head-actions">
+          <label class="locale" title="{{language}}"><svg class="ic"><use href="#globe"/></svg><span>{{languageName}}</span><select id="site-language" aria-label="{{language}}">{{languageOptions}}</select></label>
+          <a class="github" href="https://github.com/vaizhong/agent-mailroom" target="_blank" rel="noopener" aria-label="{{github}}"><img src="./assets/github.svg" alt="" width="19" height="19"><span>GitHub</span></a>
+          <button class="menu" aria-controls="nav" aria-expanded="false" aria-label="{{openMenu}}" data-open="{{openMenu}}" data-close="{{closeMenu}}"><span></span><span></span></button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="hero" id="home" aria-labelledby="headline">
+        <div class="airspace" aria-hidden="true">
+          <canvas></canvas>
+        </div>
+        <button class="fly" type="button" aria-label="{{fly}}"><span>{{tryFlight}} <svg class="ic"><use href="#out"/></svg></span></button>
+        <div class="wrap hero-inside">
+          <div class="hero-copy">
+            <h1 id="headline"><span>{{headline}}</span><br><span>{{lead}} <em>{{agents}}</em></span></h1>
+            <p>{{pitch}}<br>{{pitchMore}}</p>
+            <div class="calls">
+              <button class="button dark" data-start>{{start}}<svg class="ic"><use href="#right"/></svg></button>
+              <button class="watch" data-watch><span><svg class="ic"><use href="#play"/></svg></span>{{watch}}</button>
+            </div>
+          </div>
+          <div class="hero-floor">
+            <a href="#product" class="discover" aria-label="{{discover}}"><svg class="ic"><use href="#right"/></svg></a>
+            <button type="button" class="motion" aria-label="{{pauseMotion}}" data-pause="{{pauseMotion}}" data-play="{{playMotion}}">
+              <svg class="ic moving"><use href="#pause"/></svg>
+              <svg class="ic frozen"><use href="#play"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+      <section id="product" class="section product" aria-labelledby="product-title">
+        <div class="wrap product-grid">
+          <div class="product-text reveal">
+            <h2 id="product-title">{{productTitle}}</h2>
+            <div class="features">
+              <div>
+                <h3><button aria-expanded="true" aria-controls="mail-info" data-photo="mailbox">{{inbox}}<span></span></button></h3>
+                <p id="mail-info">{{inboxDetail}}</p>
+              </div>
+              <div>
+                <h3><button aria-expanded="false" aria-controls="accounts-info" data-photo="accounts">{{accounts}}<span></span></button></h3>
+                <p id="accounts-info" hidden>{{accountsDetail}}</p>
+              </div>
+              <div>
+                <h3><button aria-expanded="false" aria-controls="auto-info" data-photo="automation">{{automation}}<span></span></button></h3>
+                <p id="auto-info" hidden>{{automationDetail}}</p>
+              </div>
+              <div>
+                <h3><button aria-expanded="false" aria-controls="review-info" data-photo="review">{{review}}<span></span></button></h3>
+                <p id="review-info" hidden>{{reviewDetail}}</p>
+              </div>
+            </div>
+          </div>
+          <div class="preview reveal">
+            <button class="screen" type="button" aria-label="{{zoom}}" data-display="mailbox">
+              <picture>
+                <source media="(max-width: 630px)" srcset="./assets/screens/{{languageCode}}/mailbox-mobile.png">
+                <img class="capture" src="./assets/screens/{{languageCode}}/mailbox.png" width="1366" height="900" loading="lazy" alt="{{inboxAlt}}">
+              </picture>
+              <span class="expand"><svg class="ic"><use href="#open"/></svg></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="workflow section" id="workflow" aria-labelledby="workflow-title">
+        <div class="wrap">
+          <div class="flow-heading reveal">
+            <h2 id="workflow-title">{{flowTitle}}</h2>
+          </div>
+          <div class="projection">
+            <article class="film" aria-label="{{demoTitle}}">
+              <div class="chapters" role="group" aria-label="{{chapters}}">
+                <button data-chapter="0" aria-pressed="true"><span>01</span>{{receive}}</button>
+                <button data-chapter="1" aria-pressed="false"><span>02</span>{{route}}</button>
+                <button data-chapter="2" aria-pressed="false"><span>03</span>{{handoff}}</button>
+                <button data-chapter="3" aria-pressed="false"><span>04</span>{{approve}}</button>
+              </div>
+              <div class="reel" role="group" aria-label="{{example}}">
+                <div class="vignette">
+                  <div class="scene">
+                    <div class="letter">
+                      <div class="letter-title"><span class="monogram">{{initial}}</span><div><b>{{customer}}</b><span>yue@example.test</span></div><time>09:40</time></div>
+                      <h3>{{subject}}</h3>
+                      <p>{{returnMessage}}</p>
+                    </div>
+                    <p class="subtitle">{{step1}}</p>
+                  </div>
+                  <div class="scene" hidden>
+                    <div class="letter">
+                      <div class="letter-title"><svg class="ic"><use href="#mail"/></svg><b>{{subject}}</b><time>09:40</time></div>
+                      <div class="action"><svg class="ic"><use href="#check"/></svg>{{match}}</div>
+                      <div class="action"><svg class="ic"><use href="#check"/></svg>{{label}} <mark>{{returns}}</mark></div>
+                      <div class="action"><svg class="ic"><use href="#check"/></svg>{{newTask}}</div>
+                    </div>
+                    <p class="subtitle">{{step2}}</p>
+                  </div>
+                  <div class="scene" hidden>
+                    <div class="letter">
+                      <div class="letter-title"><b>{{verify}}</b><time>09:48</time></div>
+                      <div class="handoff"><span>{{support}}</span><svg class="ic"><use href="#right"/></svg><span>{{shipping}}</span></div>
+                      <p>{{note}}</p>
+                    </div>
+                    <p class="subtitle">{{step3}}</p>
+                  </div>
+                  <div class="scene" hidden>
+                    <div class="letter">
+                      <div class="letter-title"><b>{{draft}}</b><mark>{{pending}}</mark><time>09:53</time></div>
+                      <div class="recipient">{{to}} · yue@example.test</div>
+                      <p>{{response}}</p>
+                      <div class="signature"><svg class="ic"><use href="#check"/></svg>{{signature}}</div>
+                    </div>
+                    <p class="subtitle">{{step4}}</p>
+                  </div>
+                </div>
+                <div class="transport">
+                  <button class="playback" aria-label="{{play}}" data-play="{{play}}" data-pause="{{pause}}" data-replay="{{replay}}"><svg class="ic"><use href="#play"/></svg></button>
+                  <time class="elapsed">00:00</time>
+                  <input type="range" min="0" max="24" step=".1" value="0" aria-label="{{position}}">
+                  <time>00:24</time>
+                  <button class="enlarge" aria-label="{{enlarge}}"><svg class="ic"><use href="#open"/></svg></button>
+                </div>
+              </div>
+              <p class="film-meta">{{demoNote}}</p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="section developers" id="developers" aria-labelledby="dev-title">
+        <div class="wrap dev-grid">
+          <div class="reveal">
+            <h2 id="dev-title">{{devTitle}} <em>{{devAgent}}</em></h2>
+            <p class="deck">{{devBody}}</p>
+            <a class="link" href="{{integration}}" hreflang="{{docLanguage}}" target="_blank" rel="noopener">{{guide}}<svg class="ic"><use href="#out"/></svg></a>
+          </div>
+          <div class="examples reveal">
+            <div class="languages" role="group" aria-label="{{method}}">
+              <button data-example="mcp" data-hint="{{mcp}}" aria-pressed="true">MCP</button>
+              <button data-example="ts" data-hint="{{ts}}" aria-pressed="false">TypeScript</button>
+              <button data-example="rest" data-hint="{{rest}}" aria-pressed="false">REST</button>
+              <button data-example="cli" data-hint="{{cli}}" aria-pressed="false">CLI</button>
+            </div>
+            <div class="terminal" data-current="mcp">
+              <div class="terminal-head"><span id="lang" data-terminal="{{terminal}}">MCP · {{terminal}}</span><button class="copy" data-copied="{{copied}}" data-manual="{{copyManual}}" data-copy="snippet" aria-label="{{copySnippet}}"><svg class="ic"><use href="#copy"/></svg><span>{{copy}}</span></button></div>
+              <pre><code id="snippet">node setup.mjs connect</code></pre>
+              <div class="sample">
+                <b>{{prompt}}</b>
+                <p>{{sample}}</p>
+              </div>
+            </div>
+            <p id="hint">{{mcp}}</p>
+          </div>
+        </div>
+      </section>
+      <section class="questions" aria-labelledby="faq-title">
+        <div class="wrap faq-grid">
+          <h2 id="faq-title">{{faq}}</h2>
+          <div class="faq">
+            <details>
+              <summary>{{where}}<span></span></summary>
+              <p>{{storage}}</p>
+            </details>
+            <details>
+              <summary>{{importQuestion}}<span></span></summary>
+              <p>{{importAnswer}}</p>
+            </details>
+            <details>
+              <summary>{{model}}<span></span></summary>
+              <p>{{modelAnswer}}</p>
+            </details>
+            <details>
+              <summary>{{outbound}}<span></span></summary>
+              <p>{{outboundAnswer}}</p>
+            </details>
+            <details>
+              <summary>{{rules}}<span></span></summary>
+              <p>{{rulesAnswer}}</p>
+            </details>
+            <details>
+              <summary>{{tryLocal}}<span></span></summary>
+              <p>{{tryAnswer}} <button data-start class="inline-start">{{steps}}</button></p>
+            </details>
+          </div>
+        </div>
+      </section>
+      <section class="closing" aria-label="{{start}}">
+        <div class="wrap reveal">
+          <h2>{{closing}}</h2>
+          <button class="button dark" data-start>{{start}}<svg class="ic"><use href="#right"/></svg></button>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap footer-inner">
+        <a href="#home" class="brand"><img src="./assets/mark.svg" width="40" height="36" alt="">Agent Mailroom</a>
+        <a href="https://github.com/vaizhong/agent-mailroom/blob/{{releaseTag}}/LICENSE" target="_blank" rel="noopener">Apache 2.0</a>
+        <a href="https://github.com/vaizhong/agent-mailroom/releases/tag/{{releaseTag}}" target="_blank" rel="noopener">{{release}}</a>
+        <a href="https://github.com/vaizhong/agent-mailroom/issues" target="_blank" rel="noopener">{{issues}}</a>
+        <a href="https://github.com/vaizhong/agent-mailroom" target="_blank" rel="noopener">GitHub<svg class="ic"><use href="#out"/></svg></a>
+      </div>
+    </footer>
+
+    <dialog class="onboard" aria-labelledby="start-title">
+      <button class="close" aria-label="{{close}}"><svg class="ic"><use href="#close"/></svg></button>
+      <h2 id="start-title">{{start}}</h2>
+      <div class="routes" role="group" aria-label="{{chooseRoute}}">
+        <button data-route="local" aria-pressed="true">{{local}}</button>
+        <button data-route="cloud" aria-pressed="false">{{cloud}}</button>
+      </div>
+      <div id="local">
+        <p>{{install}}</p>
+        <div class="terminal">
+          <div class="terminal-head">{{terminal}}<button class="copy" data-copied="{{copied}}" data-manual="{{copyManual}}" data-copy="quickstart" aria-label="{{copyCommands}}"><svg class="ic"><use href="#copy"/></svg><span>{{copy}}</span></button></div>
+          <pre><code id="quickstart"><span>git clone https://github.com/vaizhong/agent-mailroom.git</span>
+<span>cd agent-mailroom</span>
+<span>node setup.mjs demo:unified</span></code></pre>
+        </div>
+        <p>{{openDemo}} <a href="http://127.0.0.1:8804/" target="_blank" rel="noopener">{{localDemo}}</a> {{useToken}} <code>.mailroom/preview-v24/admin-token</code></p>
+        <p>{{sampleOnly}}</p>
+      </div>
+      <div id="cloud" hidden>
+        <p>{{cloudIntro}}</p>
+        <ol>
+          <li>{{createWorker}}</li>
+          <li>{{checkService}}</li>
+          <li>{{routing}}</li>
+        </ol>
+        <div class="route-links">
+          <a class="button dark" href="https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom" target="_blank" rel="noopener">{{deploy}}<svg class="ic"><use href="#out"/></svg></a>
+          <a href="{{deployment}}" hreflang="{{deploymentLanguage}}" target="_blank" rel="noopener">{{deployGuide}}</a>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="theater" aria-label="{{demoTitle}}">
+      <button class="close" aria-label="{{exitDemo}}"><svg class="ic"><use href="#close"/></svg></button>
+    </dialog>
+    <dialog class="zoom" aria-label="{{capture}}">
+      <button class="close" aria-label="{{closeZoom}}"><svg class="ic"><use href="#close"/></svg></button>
+      <div class="photo"><img alt=""></div>
+    </dialog>
+  </body>
+</html>

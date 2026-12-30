@@ -1,3 +1,5 @@
+import { displayCategory } from "../i18n/domain";
+import { useCopy, useFeedback, type Copy, type TextKey } from "../i18n";
 import { useEffect, useState } from "react";
 import { ChevronRight, Clock3, History } from "lucide-react";
 import type {
@@ -7,35 +9,37 @@ import type {
   SkipReason,
 } from "../../../packages/core/automation";
 import type { MailTarget } from "../../../packages/core/threads";
-import { ConsoleApi, describe, stamp } from "../api";
+import { ConsoleApi, describe } from "../api";
 import { Modal } from "../forms";
 import { labels } from "../outbox";
 
-const skipped: Record<SkipReason, string> = {
-  imported: "外部邮箱只读同步",
-  automatic: "自动邮件或邮件列表",
-  address: "信封或收发地址不一致",
-  thread: "非首封来信或缺少有效邮件编号",
-  mode: "发信配置已变化",
-  cooldown: "24 小时内已回复此地址",
-  limit: "邮箱已达 24 小时限额",
+const skipped: Record<SkipReason, TextKey> = {
+  imported: "skipImported",
+  automatic: "skipAutomatic",
+  address: "skipAddress",
+  thread: "skipThread",
+  mode: "skipMode",
+  cooldown: "skipCooldown",
+  limit: "skipLimit",
 };
-const states: Record<Exclude<FlowState, "waiting">, string> = {
-  reminded: "已提醒并加星",
-  handed_off: "已交接",
-  cancelled: "后续安排已取消",
-  unavailable: "无法转派，请核对负责人",
-  review: "审批中，已跳过",
+const states: Record<Exclude<FlowState, "waiting">, TextKey> = {
+  reminded: "reminded",
+  handed_off: "handedOff",
+  cancelled: "scheduleCancelled",
+  unavailable: "transferUnavailable",
+  review: "skipReview",
 };
-function progress(r: AutomationRun) {
+function progress(r: AutomationRun, ui: Copy) {
   if (!r.flow) return;
   if (r.flow !== "waiting")
     return (
-      states[r.flow] + (r.flow === "handed_off" ? " → " + r.nextOwner : "")
+      ui[states[r.flow]] + (r.flow === "handed_off" ? " → " + r.nextOwner : "")
     );
   return (
-    (r.due ? stamp(r.due) : "完成后") +
-    (r.nextOwner ? " 转给 " + r.nextOwner : " 提醒并加星")
+    (r.due ? ui.stamp(r.due) : ui.afterDone) +
+    (r.nextOwner
+      ? " · " + ui.handoffOwner(r.nextOwner)
+      : " · " + ui.remindAndStar)
   );
 }
 
@@ -52,9 +56,10 @@ export function Runs({
   jump: (target: MailTarget) => void;
   changed: () => void;
 }) {
+  const ui = useCopy();
   const [list, set] = useState<RunPage>();
   const [before, more] = useState<number>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const [busy, wait] = useState(false);
   const [cancel, choose] = useState<AutomationRun>();
   useEffect(() => {
@@ -93,7 +98,7 @@ export function Runs({
     } catch (e) {
       fail(
         (e as { status?: number }).status === 409
-          ? "安排已变化，请刷新运行记录。"
+          ? "scheduleChanged"
           : describe(e),
       );
       choose(undefined);
@@ -109,18 +114,18 @@ export function Runs({
             <span className="auto-run-copy">
               <span>
                 <bdi>{r.subject}</bdi>
-                <small>{stamp(r.created)}</small>
+                <small>{ui.stamp(r.created)}</small>
               </span>
               <small>
                 {[
                   r.rule,
-                  r.label && "标签 · " + r.label,
-                  r.starred && "加星",
-                  r.category,
+                  r.label && ui.labels + " · " + r.label,
+                  r.starred && ui.starAction,
+                  r.category && displayCategory(r.category, ui),
                   r.firstOwner &&
                     (r.assigned
-                      ? "分派给 " + r.firstOwner
-                      : "负责人不可用，待认领"),
+                      ? ui.assignedTo + " " + r.firstOwner
+                      : ui.ownerUnavailable),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -128,18 +133,18 @@ export function Runs({
               {r.flow && (
                 <span className={"auto-progress " + r.flow}>
                   {r.flow === "waiting" && <Clock3 />}
-                  {progress(r)}
-                  {r.finished && " · " + stamp(r.finished)}
+                  {progress(r, ui)}
+                  {r.finished && " · " + ui.stamp(r.finished)}
                 </span>
               )}
               {r.skipped && (
                 <span className="auto-skip">
-                  已跳过回复 · {skipped[r.skipped]}
+                  {ui.replySkipped} · {ui[skipped[r.skipped]]}
                 </span>
               )}
               {r.reply && (
                 <span className={"auto-progress " + r.reply}>
-                  自动回复 · {labels[r.reply]}
+                  {ui.autoReply} · {ui[labels[r.reply]]}
                 </span>
               )}
             </span>
@@ -147,7 +152,7 @@ export function Runs({
           </button>
           {r.flow === "waiting" && (
             <button className="outline" onClick={() => choose(r)}>
-              取消安排
+              {ui.cancelSchedule}
             </button>
           )}
         </div>
@@ -157,34 +162,31 @@ export function Runs({
           {error}
         </p>
       ) : busy ? (
-        <p className="center">正在读取…</p>
+        <p className="center">{ui.loading}</p>
       ) : !list?.items.length ? (
         <div className="empty">
           {waiting ? <Clock3 /> : <History />}
-          <h2>{waiting ? "没有待执行的安排" : "还没有运行记录"}</h2>
-          <p>
-            {waiting
-              ? "需要定时跟进或等待 Agent 交接的任务会出现在这里。"
-              : "新来信命中规则后，可以在此查看处理结果。"}
-          </p>
+          <h2>{waiting ? ui.noSchedule : ui.noRuns}</h2>
+          <p>{waiting ? ui.emptySchedule : ui.emptyRuns}</p>
         </div>
       ) : (
         list.next && (
           <button className="more" onClick={() => more(list.next!)}>
-            加载更多
+            {ui.loadMore}
           </button>
         )
       )}
       {cancel && (
-        <Modal title="取消后续安排" close={() => choose(undefined)} busy={busy}>
+        <Modal
+          title={ui.cancelFollowUp}
+          close={() => choose(undefined)}
+          busy={busy}
+        >
           <div className="stack">
             <b className="auto-wrap">{cancel.subject}</b>
-            <p>
-              将取消「{progress(cancel)}
-              」。保留已创建的任务、当前负责人和邮件记录。
-            </p>
+            <p>{ui.cancelDetails(progress(cancel, ui)!)}</p>
             <button disabled={busy} className="primary danger" onClick={stop}>
-              确认取消安排
+              {ui.confirmCancel}
             </button>
           </div>
         </Modal>

@@ -1,14 +1,15 @@
+import { useFeedback } from "./i18n";
 import { useEffect, useState } from "react";
 import { ConsoleApi, describe } from "./api";
 import type { Task, TaskEvent } from "../../packages/core/contracts";
 
 export const taskViews = {
-  all: "全部",
-  open: "待认领",
-  working: "处理中",
-  reminded: "需跟进",
-  done: "已完成",
-};
+  all: "all",
+  open: "open",
+  working: "working",
+  reminded: "followUp",
+  done: "completed",
+} as const;
 
 type Detail = { task: Task; events: TaskEvent[]; pending?: string | null };
 
@@ -19,7 +20,7 @@ export function useTaskDetail(
   version = 0,
 ) {
   const [detail, set] = useState<Detail>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   useEffect(() => {
     const c = new AbortController();
     fail("");

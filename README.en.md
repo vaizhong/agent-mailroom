@@ -2,27 +2,31 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom)
 
-[中文](README.md) · [V2.4 unified inbox](docs/sources.md) · [V2.3 automation](docs/automation.md) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
+[Website](https://agent-mailroom-site.goodyueding.workers.dev/en.html) · [简体中文](README.md) · [日本語](README.ja.md) · [Español](README.es.md) · [V2.4 unified inbox](docs/sources.md) · [V2.3 automation](docs/automation.md) · [Integration](docs/integration.md) · [Apache-2.0](LICENSE)
 
-A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The admin console is in Chinese.
+A self-hosted mailbox for AI agents. A Cloudflare Worker receives mail for selected addresses and stores headers, plain text and Markdown in D1. Grant each agent a separate expiring key. Use local MCP over stdio, REST, the TypeScript client or the CLI. The console and product site support English, 简体中文, 日本語 and Español.
+
+## V2.5 · Multilingual console
+
+Choose a language on the sign-in page, in the sidebar or under **More** on mobile. Mailroom remembers the choice in this browser. It formats dates and counts for that language while preserving your mail, labels, rule text and agent names. You can also collapse the sidebar or switch to a compact message list. [Preview the site and contribute translations](apps/site/README.md).
 
 ## V2.4 · Unified inbox
 
 Bring existing Gmail and Outlook inboxes into the console through OAuth. Connect QQ Mail and NetEase 163 with an IMAP authorization code. Search across accounts, check each conversation’s source address and assign a default agent per mailbox. Agents still need explicit grants for each address. The connectors read incoming mail only. Imported messages can trigger local tasks and handoffs but never automatic replies or Webhooks.
 
-![Separate billing and support conversations for one order](docs/screenshots/unified.png)
+![Separate billing and support conversations for one order](apps/site/assets/screens/en/mailbox.png)
 
-Run `node setup.mjs demo:unified`, open the [local demo](http://127.0.0.1:8804/) and sign in with `.mailroom/preview-v24/admin-token`. Search for `1056`, open the delivery request and choose **转交** below the message to transfer the task. This demo uses synthetic mail and rejects real accounts.
+Run `node setup.mjs demo:unified`, open the [local demo](http://127.0.0.1:8804/) and sign in with `.mailroom/preview-v24/admin-token`. Search for `1056`, open the delivery request and choose **Hand off** below the message to transfer the task. This demo uses synthetic mail and rejects real accounts.
 
-Use **邮箱管理 → 接入自检** or `npm run doctor` to check server configuration, the scheduler and owner grants. Use **自检 → 测试连接** to check an individual account without importing messages. Every minute, up to four due accounts share two sync slots. Each account processes at most five messages. Retries keep committed receipts and honor provider cooldowns. Existing task timers and webhook retries keep their five-minute cadence.
+Use **Manage → Setup checks** or `npm run doctor` to check server configuration, the scheduler and owner grants. Use **Check → Test connection** to check an individual account without importing messages. Every minute, up to four due accounts share two sync slots. Each account processes at most five messages. Retries keep committed receipts and honor provider cooldowns. Existing task timers and webhook retries keep their five-minute cadence.
 
 For an existing V2.3 installation, back up D1 and apply `0008_sources.sql` and `0009_source_health.sql` using the original deployment method. V2.4 preview installations only need 0009. Update the Cron trigger to `* * * * *`. To connect real mailboxes, set a separate random 32-byte `MAILROOM_SOURCE_KEY` as 64 hex characters. OAuth also requires the provider's client ID and secret and a Web redirect URI ending in `/oauth`. [Setup, synchronization and permissions](docs/sources.md)
 
 ## V2.3 · Mailbox automation
 
-Run `node setup.mjs demo:automation`, open the [isolated demo](http://127.0.0.1:8803/) and sign in using `.mailroom/preview-v23/admin-token`. Under **智能自动化**, try the rule preview and inspect the simulated acknowledgement for order 1055.
+Run `node setup.mjs demo:automation`, open the [isolated demo](http://127.0.0.1:8803/) and sign in using `.mailroom/preview-v23/admin-token`. Under **Automations**, try the rule preview and inspect the simulated acknowledgement for order 1055.
 
-![Mailbox rules, task assignments and scheduled follow-up](docs/screenshots/automation.png)
+![Mailbox rules, task assignments and scheduled follow-up](apps/site/assets/screens/en/automation.png)
 
 The first enabled rule matching all specified conditions can label or star a conversation, create an assigned task and schedule a reminder or handoff. Choose an elapsed delay, the next daily or weekday time at a fixed UTC offset, or handoff on agent completion. Each transition runs at most once per task. The worker does not run an AI model. Each external agent still needs its own task grant.
 
@@ -33,7 +37,7 @@ Automation starts disabled on real mailboxes. Automatic acknowledgements require
 ## V2.2 · Shared inbox, tasks and approval
 
 - Open a conversation to see customer mail, previous replies and drafts. Search across folders, label, star or archive. New incoming replies return archived conversations to the inbox.
-- Press `/` to search, `J` and `K` to move between conversations and `Esc` to go back. [Mobile reading](docs/screenshots/mobile.png) and [mobile approval](docs/screenshots/review.png) use the same data.
+- Press `/` to search, `J` and `K` to move between conversations and `Esc` to go back. [Mobile reading](apps/site/assets/screens/en/mailbox-mobile.png) and [mobile approval](apps/site/assets/screens/en/review-mobile.png) use the same data.
 - Grant mailbox-specific read access for `message_thread`. Agents see received headers and their own sent or simulated replies. [Task collaboration](docs/tasks.md) and [draft permissions](docs/outbound.md) are separate opt-ins. Only the current owner may draft a reply to a queued message.
 - Review the recipient, original message and text before approving or returning a draft. Real sending requires Resend and an explicit sender allowlist. Provider acceptance does not prove delivery.
 - On personal devices the HTTPS console can keep you signed in for eight hours. Signing out revokes this session.
@@ -42,7 +46,7 @@ Automation starts disabled on real mailboxes. Automatic acknowledgements require
 
 ## Incoming mail and notifications
 
-- **Attachment access** requires both per-mailbox retention and a separate agent grant. Try asking an agent with **正文和附件** to summarize `feedback.txt` from the **Feedback notes** demo message.
+- **Attachment access** requires both per-mailbox retention and a separate agent grant. Try asking an agent with **Body and attachments** to summarize `feedback.txt` from the **Feedback notes** demo message.
 - **Signed Webhooks** deliver a minimal event to an HTTPS receiver. Use `verifyWebhook` from the SDK and deduplicate the signed message ID. The console shows the latest ten deliveries per mailbox.
 - **Upgrading from V1.0** preserves existing mail and grants. Back up D1 and redeploy with your original bindings. Both features start disabled. Existing keys gain no file access. There is no historical backfill.
 
@@ -50,15 +54,17 @@ On Windows, stop any local demo running from the same checkout before upgrading.
 
 ## Try it locally
 
-With Node.js 22.18+ and npm, run `node setup.mjs demo`. Open [the console](http://127.0.0.1:8797/) and sign in with the contents of `.mailroom/demo/admin-token`. In a fresh demo, open `support@example.test`, search for `1042`, expand a customer message and try **任务详情** or choose **审阅草稿** to review the reply. Simulated sending never delivers mail. Existing demos keep their data. For Docker, run `docker compose up --build -d --wait` instead and retrieve the token with `docker compose exec mailroom cat /app/.mailroom/demo/admin-token`.
+With Node.js 22.18+ and npm, run `node setup.mjs demo`. Open [the console](http://127.0.0.1:8797/) and sign in with the contents of `.mailroom/demo/admin-token`. In a fresh demo, open `support@example.test`, search for `1042`, expand a customer message and try **Task details** or choose **Review draft** to review the reply. Simulated sending never delivers mail. Existing demos keep their data. For Docker, run `docker compose up --build -d --wait` instead and retrieve the token with `docker compose exec mailroom cat /app/.mailroom/demo/admin-token`.
 
-1. Select **Agent → 新建 Agent**. Grant only `support@example.test`. Choose **邮件头和正文** to allow body access or keep **仅邮件头** for headers only. Save the one-time agent key.
+1. Select **Agents → New agent**. Grant only `support@example.test`. Choose **Headers and body** to allow body access or keep **Headers only** for headers only. Save the one-time agent key.
 2. In another terminal on the MCP client machine, run `node setup.mjs connect` from this project. Accept the default for a same-machine demo or supply your own HTTPS origin. Enter the agent key. Merge the printed server entry into your client's MCP settings.
-3. Ask the agent to list its mailboxes and summarize the latest support messages. Verify it cannot see finance. Use **撤销** to revoke access.
+3. Ask the agent to list its mailboxes and summarize the latest support messages. Verify it cannot see finance. Use **Revoke** to revoke access.
 
 The wizard stores plaintext credentials under `.mailroom/profiles/`. For a secret-manager workflow, build with `npm ci` and `npm run build`, launch `node /absolute/path/to/dist/mcp.mjs` with `MAILROOM_URL` and `MAILROOM_KEY` set by the client. Never give an agent the admin token.
 
 ## Deploy
+
+Upgrading from V2.4.0 needs no new migrations. Publish the Worker and its console assets together. Keep the current D1 database, secrets and one-minute Cron trigger. The [product site](apps/site/README.md) has a separate deployment.
 
 Click **Deploy to Cloudflare** above. Choose a new Worker and D1 database, keep the `DB` binding, and supply a unique 64-character random hexadecimal `ADMIN_TOKEN`. Save it in your password manager and use it to sign in to your new console.
 
@@ -66,11 +72,11 @@ Click **Deploy to Cloudflare** above. Choose a new Worker and D1 database, keep 
 
 Run `node setup.mjs deploy` or double-click `deploy-cloudflare.cmd` on Windows. Sign in to Cloudflare when prompted. The installer provisions a uniquely named Worker and D1 database, applies migrations and uploads a generated admin secret. Keep `.mailroom/cloud.json` and `.mailroom/production.secrets.json` private and backed up. Rerun from the same checkout to update this instance. Use `node setup.mjs deploy:check` to test migrations and bundling locally.
 
-Create a mailbox under **管理邮箱 → 新建邮箱**. In Cloudflare Email Routing, point only a new dedicated address at this Worker. The installer never changes MX records, forwarding or catch-all rules. Local and Docker demo modes do not receive public mail. After publishing a public fork, run `node scripts/deploy-link.mjs https://github.com/OWNER/REPO` to generate its [Deploy to Cloudflare button](https://developers.cloudflare.com/workers/platform/deploy-buttons/). Use a fresh Worker and D1, and provide a random 64-character hex ADMIN_TOKEN.
+Create a mailbox under **Manage → New mailbox**. In Cloudflare Email Routing, point only a new dedicated address at this Worker. The installer never changes MX records, forwarding or catch-all rules. Local and Docker demo modes do not receive public mail. After publishing a public fork, run `node scripts/deploy-link.mjs https://github.com/OWNER/REPO` to generate its [Deploy to Cloudflare button](https://developers.cloudflare.com/workers/platform/deploy-buttons/). Use a fresh Worker and D1, and provide a random 64-character hex ADMIN_TOKEN.
 
 ## Attachment limits and Webhook setup
 
-V1.5 adds optional attachment retention and signed Webhooks. Both are off by default per mailbox. Under **管理邮箱 → 收信设置**, enable retention for future messages. Grant **正文和附件** to a new agent for attachment access. The demo email **Feedback notes** includes a sample. Retained non-inline files are limited to 512 KiB each, 2 MiB total and 16 entries per message. MCP `attachment_read` returns UTF-8 text only. Use the CLI for binary files.
+V1.5 adds optional attachment retention and signed Webhooks. Both are off by default per mailbox. Under **Manage → Incoming mail settings**, enable retention for future messages. Grant **Body and attachments** to a new agent for attachment access. The demo email **Feedback notes** includes a sample. Retained non-inline files are limited to 512 KiB each, 2 MiB total and 16 entries per message. MCP `attachment_read` returns UTF-8 text only. Use the CLI for binary files.
 
 For notifications, configure an HTTPS `WEBHOOK_URL` and an independent `WEBHOOK_SECRET` (at least 32 characters) as Worker secrets. Review the destination and opt in each mailbox. The notification contains the event type, mailbox, message ID and receipt time. Verify the raw payload with `verifyWebhook(body, headers, secret)` from `dist/sdk.mjs` and deduplicate by the signed ID. See [the integration example](docs/inbound.md).
 

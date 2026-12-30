@@ -1,0 +1,115 @@
+.locale {
+  color:var(--ink);
+  position:relative;
+  display:inline-flex;
+  min-height:40px;
+  font-weight:550;
+  align-items:center;
+  gap:7px;
+  font-size:14px;
+  border-radius:20px;
+  padding-inline:9px;
+}
+.locale:focus-within {outline:2px solid var(--ink);outline-offset:2px;}
+.locale:hover {background:#ffffff70;}
+.locale select {
+  position:absolute;
+  inset:0;
+  opacity:0;
+  width:100%;
+  margin:0;
+  cursor:pointer;
+  font-size:16px;
+}
+.locale::after {
+  content:"";
+  width:5px;
+  height:5px;
+  border-right:1.4px solid;
+  border-bottom:1.4px solid;
+  transform:translateY(-1px) rotate(45deg);
+  margin-left:2px;
+}
+:root:lang(ja) {
+  --sans: Manrope, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", Meiryo, sans-serif;
+  --serif: "Yu Mincho", "Hiragino Mincho ProN", "Yu Gothic", "Noto Serif JP", serif;
+  line-break:strict;
+}
+:root:is(:lang(en),:lang(es)) {
+  --sans: Manrope, Arial, sans-serif;
+  --serif: Manrope, Arial, sans-serif;
+}
+:root:is(:lang(en),:lang(es)) h1 {
+  font-size:clamp(54px,6.16vw,108px);
+  font-weight:520;
+  line-height:1.12;
+  letter-spacing:-.052em;
+  word-spacing:.065em;
+}
+:root:lang(es) h1 {font-size:clamp(50px,5.6vw,97px);}
+:root:lang(ja) h1 {font-size:clamp(42px,4.9vw,86px);line-height:1.38;letter-spacing:-.025em;}
+:root:is(:lang(en),:lang(es)) h1 em {letter-spacing:-.03em; font-size:1.185em;}
+:root:is(:lang(en),:lang(es)) h2 {font-weight:535;line-height:1.16;letter-spacing:-.047em;word-spacing:.05em;}
+:root:is(:lang(en),:lang(es)) .hero-copy p {
+  letter-spacing:0;
+  font-size:clamp(16px,1.3vw,21px);
+  line-height:1.75;
+}
+:root:not(:lang(zh-CN)) :is(.features p, .faq p, .deck) {letter-spacing:0;line-height:1.8;}
+.hero-copy h1 > span {white-space:nowrap;}
+.route-links {flex-wrap:wrap;}
+.onboard h2 {padding-right:40px;}
+.footer-inner {flex-wrap:wrap;}
+@media (min-width:901px) and (max-width:1150px) {
+  .navigation nav {gap:22px;font-size:13px;}
+  .head-actions {gap:10px;}
+  .github span {display:none;}
+  .navigation .brand {font-size:18px;}
+}
+@media(max-width:1060px) {
+  :root:lang(en) h1 {font-size:6.55vw;}
+  :root:lang(es) h1 {font-size:6vw;}
+  :root:lang(ja) h1 {font-size:5.2vw;}
+  :root:not(:lang(zh-CN)) .hero-copy p {font-size:clamp(14px,1.75vw,16px);}
+  .hero-copy .calls {gap:18px;}
+}
+@media(min-width:560px) and (max-width:815px) {
+ .hero-copy .calls { gap:14px; }
+ .calls button {font-size:13px;}
+ .calls .button {padding-inline:16px;gap:12px;}
+ .watch {gap:6px;}
+}
+@media(max-width:559px), (max-aspect-ratio:4/5) {
+  :root:lang(en) h1 {font-size:min(14.2vw,86px);}
+  :root:lang(es) h1 {font-size:min(12.7vw,78px);}
+  :root:lang(ja) h1 {font-size:min(10.4vw,63px);}
+  :root:not(:lang(zh-CN)) .hero-copy p {font-size:clamp(13px,3.9vw,18px);}
+  .hero-copy .calls {gap:clamp(13px,4vw,24px);}
+}
+@media(max-width:630px) {
+ .head-actions {gap:2px;}
+ .locale {width:38px;justify-content:center;}
+ .locale .ic {width:19px; height:19px;}
+ .locale span, .locale::after {display:none;}
+ .head-actions .github {width:38px;}
+ .chapters button {font-size:13px;gap:4px;white-space:nowrap;}
+ .chapters .ic, .chapters button span {display:none;}
+ .route-links {gap:15px;}
+ .footer-inner {gap:6px 16px;justify-content:flex-start;}
+ .footer-inner .brand {margin-bottom:10px;}
+}
+@media(max-width:375px) {
+ .navigation .brand{font-size:16px;gap:6px;}
+ .navigation .brand img{width:23px;}
+ .head-actions,.calls {gap:0;}
+ .head-actions .github {width:31px;}
+ .calls .watch,.calls .button {font-size:13px;}
+ .calls .button {gap:12px;padding-inline:16px;}
+ .calls .watch {gap:6px;}
+ .chapters button{font-size:12px;}
+}
+@media(max-width:340px) {
+ .head-actions .github {display:none;}
+ .calls .button {gap:8px; padding-inline:13px;}
+ .calls .watch,.calls .button {font-size:12.5px;}
+}

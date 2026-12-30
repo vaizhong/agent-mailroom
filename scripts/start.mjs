@@ -151,6 +151,14 @@ for (const [path, file, type] of [
   ["/", "index.html", "text/html"],
   ["/app.js", "app.js", "text/javascript"],
   ["/app.css", "app.css", "text/css"],
+  ["/assets/fonts/manrope.woff2", "assets/fonts/manrope.woff2", "font/woff2"],
+  [
+    "/assets/fonts/manrope-OFL.txt",
+    "assets/fonts/manrope-OFL.txt",
+    "text/plain",
+  ],
+  ["/assets/mark.svg", "assets/mark.svg", "image/svg+xml"],
+  ["/assets/sky.webp", "assets/sky.webp", "image/webp"],
   ["/oauth", "oauth.html", "text/html"],
   ["/oauth.js", "oauth.js", "text/javascript"],
 ]) {
@@ -173,7 +181,9 @@ const app = createServer(async (req, res) => {
     if (page) {
       res.writeHead(200, {
         ...headers,
-        "Content-Type": page.type + "; charset=utf-8",
+        "Content-Type": page.type.startsWith("text/")
+          ? page.type + "; charset=utf-8"
+          : page.type,
       });
       res.end(page.content);
       return;

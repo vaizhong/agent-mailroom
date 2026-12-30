@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { mkdir, copyFile } from "node:fs/promises";
+import { cp, mkdir, copyFile } from "node:fs/promises";
 
 await mkdir("dist/web", { recursive: true });
 const options = {
@@ -37,10 +37,12 @@ await Promise.all([
       oauth: "apps/web/sources/callback.ts",
     },
     outdir: "dist/web",
+    external: ["/assets/*"],
     jsx: "automatic",
     minify: true,
     define: { "process.env.NODE_ENV": '"production"' },
   }),
+  cp("apps/brand", "dist/web/assets", { recursive: true }),
   ...["index.html", "oauth.html", "_headers"].map((file) =>
     copyFile("apps/web/" + file, "dist/web/" + file),
   ),

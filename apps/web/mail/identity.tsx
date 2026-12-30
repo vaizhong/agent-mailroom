@@ -1,3 +1,4 @@
+import { useCopy } from "../i18n";
 import "./identity.css";
 import { Send } from "lucide-react";
 
@@ -12,6 +13,17 @@ export function AccountDot({ address }: { address: string }) {
   );
 }
 
+function initials(address: string) {
+  const parts = address
+    .split(/[+@]/, 1)[0]
+    .split(/[._-]+/)
+    .filter(Boolean);
+  return parts
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0])
+    .join("")
+    .toUpperCase();
+}
 export function Correspondent({
   address,
   outgoing = false,
@@ -21,7 +33,7 @@ export function Correspondent({
 }) {
   return (
     <span className={"avatar tone-" + tone(address)} aria-hidden="true">
-      {outgoing ? <Send /> : Array.from(address)[0]?.toUpperCase()}
+      {outgoing ? <Send /> : initials(address)}
     </span>
   );
 }
@@ -33,18 +45,12 @@ export function MessageTime({
   at: number;
   full?: boolean;
 }) {
+  const ui = useCopy();
   const date = new Date(at);
   const now = new Date();
-  const clock = date.toLocaleTimeString("zh-CN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  const day = date.toLocaleDateString("zh-CN", {
-    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  const clock = ui.time(date);
+  const day =
+    date.getFullYear() === now.getFullYear() ? ui.day(date) : ui.fullDay(date);
   const today = now.toDateString() === date.toDateString();
   const yesterday =
     new Date(
@@ -53,8 +59,14 @@ export function MessageTime({
       now.getDate() - 1,
     ).toDateString() === date.toDateString();
   return (
-    <time title={date.toLocaleString("zh-CN")} dateTime={date.toISOString()}>
-      {full ? day + " " + clock : today ? clock : yesterday ? "昨天" : day}
+    <time title={ui.dateTime(date)} dateTime={date.toISOString()}>
+      {full
+        ? ui.dateTime(date)
+        : today
+          ? clock
+          : yesterday
+            ? ui.yesterday
+            : day}
     </time>
   );
 }

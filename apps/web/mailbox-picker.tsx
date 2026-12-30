@@ -1,3 +1,4 @@
+import { useCopy } from "./i18n";
 import { unified } from "../../packages/core/sources";
 import { useState } from "react";
 import {
@@ -30,19 +31,21 @@ export function MailboxPicker({
   value: string;
   select: (address: string) => void;
 }) {
+  const ui = useCopy();
   const [open, show] = useState(false);
   const [query, search] = useState("");
   const [cursor, point] = useState(0);
-  const caption = value === unified ? "统一收件箱" : value;
+  const caption = value === unified ? ui.unified : value;
   const results = matchingBoxes(boxes, query);
   if (
     combine &&
     boxes.length > 1 &&
-    (!query.trim() || "统一收件箱".includes(query.trim()))
+    (!query.trim() ||
+      ui.unified.toLowerCase().includes(query.trim().toLowerCase()))
   )
     results.unshift({
       address: unified,
-      label: "统一收件箱",
+      label: ui.unified,
       count: boxes.reduce((n, b) => n + b.count, 0),
       latest: null,
     });
@@ -54,8 +57,8 @@ export function MailboxPicker({
     <>
       <button
         className="box-switch"
-        title={"切换邮箱 · " + caption}
-        aria-label={"切换邮箱 " + caption}
+        title={ui.switchMailbox + " · " + caption}
+        aria-label={ui.switchMailbox + " " + caption}
         aria-haspopup="dialog"
         onClick={() => {
           search("");
@@ -68,7 +71,7 @@ export function MailboxPicker({
         {combine ? <ChevronDown /> : <ChevronsUpDown />}
       </button>
       {open && (
-        <Modal title="切换邮箱" close={() => show(false)}>
+        <Modal title={ui.switchMailbox} close={() => show(false)}>
           <form
             className="switch-search"
             onSubmit={(e) => {
@@ -79,8 +82,8 @@ export function MailboxPicker({
             <Search />
             <input
               type="search"
-              placeholder="搜索邮箱地址或名称"
-              aria-label="查找邮箱"
+              placeholder={ui.searchBoxes}
+              aria-label={ui.findMailbox}
               value={query}
               autoFocus
               autoComplete="off"
@@ -106,7 +109,7 @@ export function MailboxPicker({
             />
           </form>
           <div className="switch-list">
-            {!results.length && <p className="center">没有匹配的邮箱</p>}
+            {!results.length && <p className="center">{ui.noMailboxMatch}</p>}
             {results.map((b, i) => (
               <button
                 id={"switch-" + i}
@@ -119,11 +122,11 @@ export function MailboxPicker({
                   <b>{b.address === unified ? b.label : b.address}</b>
                   <small>
                     {b.address === unified
-                      ? boxes.length + " 个邮箱 · "
+                      ? ui.mailboxCount(boxes.length) + " · "
                       : b.label === b.address
                         ? ""
                         : b.label + " · "}
-                    {b.count} 封来信
+                    {ui.receivedCount(b.count)}
                   </small>
                 </span>
                 {b.address === value && <Check />}

@@ -1,3 +1,5 @@
+import { providerName, sourceErrors } from "../i18n/domain";
+import { useCopy, useFeedback } from "../i18n";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   CircleAlert,
@@ -7,14 +9,12 @@ import {
   Activity,
 } from "lucide-react";
 import {
-  providers,
-  sourceErrors,
   type Provider,
   type MailSource,
   type SourceDiagnostics,
   type SourceCheck,
 } from "../../../packages/core/sources";
-import { type ConsoleApi, describe, stamp } from "../api";
+import { type ConsoleApi, describe } from "../api";
 import { CopyValue, Modal } from "../forms";
 import { ProviderPicker } from "./connect";
 import { sourceStatus } from "./controls";
@@ -42,28 +42,24 @@ function Check({
 }
 
 function Scheduler({ health }: { health: SourceDiagnostics }) {
+  const ui = useCopy();
   const { lastTick, pending, overdue } = health.scheduler;
   if (health.demo || health.key !== "ready") return null;
   const fresh = !!lastTick && Date.now() - lastTick < 3 * 60000;
   return (
     <Check
-      title="自动同步"
+      title={ui.autoSync}
       pass={lastTick ? fresh && overdue === 0 : undefined}
     >
       {!lastTick
-        ? "未收到定时触发。首次启动请等一分钟，再检查 Cron 设置。"
+        ? ui.noTick
         : !fresh
-          ? "最近触发于 " +
-            stamp(lastTick) +
-            "，请检查每分钟的 Cron 或本地进程。"
+          ? ui.staleTick(ui.stamp(lastTick))
           : overdue
-            ? overdue + " 个邮箱已等待超过 3 分钟，请检查任务积压。"
-            : "最近触发于 " +
-              stamp(lastTick) +
-              "，" +
-              (pending
-                ? pending + " 个邮箱等待同步。"
-                : "当前没有排队的邮箱。")}
+            ? ui.overdueSync(overdue)
+            : ui.lastTick(ui.stamp(lastTick)) +
+              " · " +
+              (pending ? ui.pendingSync(pending) : ui.emptyQueue)}
     </Check>
   );
 }
@@ -85,12 +81,13 @@ export function Diagnostics({
   connect: (provider: Provider) => void;
   refresh: () => void;
 }) {
+  const ui = useCopy();
   const [provider, choose] = useState<Provider>(
     source?.provider ?? initial ?? "gmail",
   );
   const [health, set] = useState<SourceDiagnostics>();
   const [result, report] = useState<SourceCheck>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const [busy, wait] = useState(false);
   const [tick, rerun] = useState(0);
   useEffect(() => {
@@ -116,9 +113,9 @@ export function Diagnostics({
       const status = (e as { status?: number }).status;
       fail(
         status === 409
-          ? "邮箱正在同步或已断开，请稍后重试。"
+          ? "sourceBusy"
           : status === 429
-            ? "服务商要求等待，请按提示时间重试。"
+            ? "waitProvider"
             : describe(e),
       );
     } finally {
@@ -134,57 +131,60 @@ export function Diagnostics({
   const ownerInvalid = source && health?.invalidOwners.includes(source.mailbox);
   const blocked = source?.retryAfter && source.retryAfter > Date.now();
   return (
-    <Modal title={source ? "连接自检" : "接入自检"} close={close} busy={busy}>
+    <Modal
+      title={source ? ui.connectionChecks : ui.diagnostics}
+      close={close}
+      busy={busy}
+    >
       <div className="stack source-check">
         {source ? (
           <p className="check-address">
-            {providers[provider]} · {source.mailbox}
+            {providerName(provider, ui)} · {source.mailbox}
           </p>
         ) : (
           <ProviderPicker provider={provider} choose={choose} />
         )}
-        {!health && !error && <p role="status">正在检查服务端配置…</p>}
+        {!health && !error && <p role="status">{ui.checkingServer}</p>}
         {health && config && (
           <>
             <ul>
               {showSetup && (
                 <>
                   {health.demo ? (
-                    <Check title="演示环境">
-                      演示数据与真实邮箱隔离。请在本地开发或正式实例中接入。
-                    </Check>
+                    <Check title={ui.demoMode}>{ui.isolatedDemo}</Check>
                   ) : (
-                    <Check title="凭据加密" pass={health.key === "ready"}>
+                    <Check title={ui.encryption} pass={health.key === "ready"}>
                       {health.key === "ready"
-                        ? "邮箱接入密钥已配置，格式正确。"
+                        ? ui.validKey
                         : health.key === "missing"
-                          ? "请在服务端设置 MAILROOM_SOURCE_KEY。"
-                          : "MAILROOM_SOURCE_KEY 应为 64 个十六进制字符。"}
+                          ? ui.missingKey
+                          : ui.invalidKey}
                     </Check>
                   )}
                   {oauth ? (
                     <>
                       <Check
-                        title={providers[provider] + " 授权应用"}
+                        title={ui.oauthApp(providerName(provider, ui))}
                         pass={
                           health.demo ? undefined : config.missing.length === 0
                         }
                       >
                         {config.missing.length
-                          ? "待配置 " + config.missing.join("、")
-                          : "已设置客户端 ID 和密钥，授权时验证有效性。"}
+                          ? ui.needsConfig(ui.list(config.missing))
+                          : ui.validConfig}
                       </Check>
-                      <Check title="OAuth 回调地址" pass={callbackOK}>
-                        {!callbackOK
-                          ? "请使用 HTTPS 或与配置一致的本机地址打开控制台。"
-                          : "请核对服务商后台登记的回调地址。"}
+                      <Check title={ui.callback} pass={callbackOK}>
+                        {!callbackOK ? ui.useHttps : ui.verifyCallback}
                       </Check>
                     </>
                   ) : (
-                    <Check title="IMAP 只读接入">
-                      请在{providers[provider]}中开启
-                      IMAP，生成客户端授权码。连接时通过 TLS 访问{" "}
-                      {provider === "qq" ? "imap.qq.com" : "imap.163.com"}:993。
+                    <Check title={ui.imapRead}>
+                      {ui.imapDetail(
+                        providerName(provider, ui),
+                        provider === "qq"
+                          ? "imap.qq.com:993"
+                          : "imap.163.com:993",
+                      )}
                     </Check>
                   )}
                 </>
@@ -193,17 +193,17 @@ export function Diagnostics({
               {source && (
                 <>
                   <Check
-                    title="默认分派"
+                    title={ui.routing}
                     pass={assigned ? !ownerInvalid : undefined}
                   >
                     {ownerInvalid
-                      ? "当前 Agent 权限已失效，请重新选择负责人。"
+                      ? ui.lostAccess
                       : assigned
-                        ? "负责人可读正文并接收任务。"
-                        : "未设置默认负责人，可在管理邮箱中选择。"}
+                        ? ui.validOwner
+                        : ui.missingOwner}
                   </Check>
                   <Check
-                    title="同步状态"
+                    title={ui.syncState}
                     pass={
                       source.error
                         ? false
@@ -212,35 +212,31 @@ export function Diagnostics({
                           : true
                     }
                   >
-                    {sourceStatus(source)}
+                    {sourceStatus(source, ui)}
                     {source.attempted &&
                       source.error &&
-                      " · 上次尝试 " + stamp(source.attempted)}
+                      " · " + ui.lastAttempt(ui.stamp(source.attempted))}
                   </Check>
                 </>
               )}
               {!source && health.invalidOwners.length > 0 && (
-                <Check title="默认分派" pass={false}>
-                  {health.invalidOwners.join("、")} 的负责人权限已失效。
+                <Check title={ui.routing} pass={false}>
+                  {ui.lostOwners(ui.list(health.invalidOwners))}
                 </Check>
               )}
             </ul>
             {showSetup && oauth && health.callback && (
               <div className="callback">
                 <code>{health.callback}</code>
-                <CopyValue value={health.callback} label="复制" />
+                <CopyValue value={health.callback} label={ui.copy} />
               </div>
             )}
-            {source && !result && (
-              <p className="probe-note">
-                仅验证授权和收件箱访问，不下载正文，不启动同步。
-              </p>
-            )}
+            {source && !result && <p className="probe-note">{ui.probeHelp}</p>}
             {result && (
               <p className="probe-result" role="status" data-pass={result.ok}>
                 {result.ok
-                  ? "连接正常，收件箱可读取 · " + stamp(result.checkedAt)
-                  : sourceErrors[result.error]}
+                  ? ui.probeOK + " · " + ui.stamp(result.checkedAt)
+                  : ui[sourceErrors[result.error]]}
               </p>
             )}
           </>
@@ -253,7 +249,7 @@ export function Diagnostics({
                 disabled={busy || !ready || !!blocked || source.syncing}
                 onClick={() => connect(provider)}
               >
-                重新授权
+                {ui.reconnect}
               </button>
               <button
                 className="primary"
@@ -261,7 +257,7 @@ export function Diagnostics({
                 onClick={() => test(source)}
               >
                 <Activity />
-                {busy ? "正在测试…" : "测试连接"}
+                {busy ? ui.testing : ui.testConnection}
               </button>
             </>
           ) : (
@@ -274,14 +270,14 @@ export function Diagnostics({
                 disabled={!health && !error}
               >
                 <RefreshCw />
-                重新检查
+                {ui.checkAgain}
               </button>
               <button
                 className="primary"
                 disabled={!ready}
                 onClick={() => connect(provider)}
               >
-                接入 {providers[provider]}
+                {ui.connectProvider(providerName(provider, ui))}
               </button>
             </>
           )}

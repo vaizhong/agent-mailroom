@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
@@ -43,7 +44,7 @@ export function createServer(
   tasks = false,
 ) {
   const server = new McpServer(
-    { name: "agent-mailroom", version: "2.4.0" },
+    { name: "agent-mailroom", version },
     { instructions },
   );
   server.registerTool(

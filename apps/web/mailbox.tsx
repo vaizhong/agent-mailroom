@@ -1,5 +1,15 @@
+import { useCopy, useFeedback } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Inbox, MailOpen, RefreshCw, Search, Settings2, X } from "lucide-react";
+import { usePreference } from "./preferences";
+import {
+  AlignJustify,
+  Rows3,
+  Inbox,
+  MailOpen,
+  RefreshCw,
+  Settings2,
+  X,
+} from "lucide-react";
 import { unified } from "../../packages/core/sources";
 import type { Agent, Mailbox } from "../../packages/core/contracts";
 import type {
@@ -13,6 +23,7 @@ import { ConsoleApi, describe } from "./api";
 import { MailboxPicker } from "./mailbox-picker";
 import { ConversationView } from "./conversation";
 import { Folders } from "./mail/folders";
+import { MailSearch } from "./mail/search";
 import { Row } from "./mail/row";
 import "./mailbox.css";
 
@@ -58,13 +69,16 @@ export function MailboxView({
   visible: boolean;
   manage: () => void;
 }) {
+  const ui = useCopy();
+  const [compact, toggleDensity] = usePreference("compactMail");
+  const densityLabel = compact ? ui.comfortable : ui.compact;
   const combined = mailbox === unified;
   const [folder, choose] = useState<Folder>("inbox");
   const [label, tag] = useState("");
   const [input, type] = useState("");
   const [q, search] = useState("");
   const [page, set] = useState<ThreadPage>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const [version, bump] = useState(0);
   const [tick, refreshDetail] = useState(0);
   const [before, older] = useState<string>();
@@ -83,7 +97,8 @@ export function MailboxView({
   // Only explicit selections enter history and mark messages as read.
   const [preview, showPreview] = useState<string | null>();
   const candidate =
-    !target && wide && visible && preview !== null
+    // A preview with an open form must survive a change in orientation.
+    !target && visible && preview !== null && (wide || preview !== undefined)
       ? (page?.items.find((t) => t.id === preview) ?? page?.items[0])
       : undefined;
   const current = target ?? candidate;
@@ -246,7 +261,11 @@ export function MailboxView({
   }, [target, current, visible, page, folder, wide]);
   return (
     <div className={"mail-layout" + (current ? " reading" : "")}>
-      <section className="mail-column" aria-label="邮件列表">
+      <section
+        className="mail-column"
+        data-compact={compact}
+        aria-label={ui.messageList}
+      >
         <header className="mail-head">
           <MailboxPicker
             combine
@@ -255,70 +274,45 @@ export function MailboxView({
             select={selectBox}
           />
           <button
+            className="mail-density"
+            aria-label={densityLabel}
+            title={densityLabel}
+            onClick={toggleDensity}
+          >
+            {compact ? <Rows3 /> : <AlignJustify />}
+          </button>
+          <button
             className="mail-refresh"
             onClick={reload}
             disabled={busy}
-            title="刷新邮件"
-            aria-label="刷新邮件"
+            title={ui.refreshMail}
+            aria-label={ui.refreshMail}
           >
-            <RefreshCw />
+            <RefreshCw aria-hidden="true" />
           </button>
           <button
             className="mail-manage"
             onClick={manage}
-            title="管理邮箱"
-            aria-label="管理邮箱"
+            title={ui.manageMailboxes}
+            aria-label={ui.manageMailboxes}
           >
             <Settings2 />
           </button>
         </header>
-        <form
-          className="mail-search"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
+        <MailSearch
+          combined={combined}
+          value={input}
+          query={q}
+          change={type}
+          clear={clearSearch}
+          submit={(term) =>
             filter(
-              input.trim() || label ? "all" : q ? previous.current : folder,
+              term || label ? "all" : q ? previous.current : folder,
               label,
-              input.trim(),
-            );
-            document.getElementById("mail-search")?.blur();
-          }}
-        >
-          <button aria-label="搜索邮件">
-            <Search />
-          </button>
-          <input
-            type="search"
-            enterKeyHint="search"
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                if (input || q) clearSearch();
-                else e.currentTarget.blur();
-              }
-            }}
-            value={input}
-            onChange={(e) => type(e.target.value)}
-            maxLength={150}
-            id="mail-search"
-            aria-label={combined ? "搜索所有邮箱" : "搜索当前邮箱"}
-            placeholder="搜索邮件、地址或 Agent"
-            aria-keyshortcuts="/"
-          />
-          {q || input ? (
-            <button
-              type="button"
-              aria-label="清除搜索"
-              title="清除搜索"
-              onClick={clearSearch}
-            >
-              <X />
-            </button>
-          ) : (
-            <kbd aria-hidden="true">/</kbd>
-          )}
-        </form>
+              term,
+            )
+          }
+        />
         <Folders
           folder={folder}
           label={label}
@@ -329,14 +323,17 @@ export function MailboxView({
         <div className="mail-list" ref={list} aria-busy={busy}>
           {(q || label) && page && (
             <div className="search-summary" role="status">
-              <span>{label ? "标签 · " + label : "搜索结果"}</span>
+              <span>
+                {label ? ui.labels + " · " + label : ui.searchResults}
+              </span>
               <small>
-                {rows.length}
-                {page.next ? "+" : ""} 个会话
+                {page.next
+                  ? ui.moreThreads(rows.length)
+                  : ui.threadCount(rows.length)}
               </small>
               {label && (
                 <button
-                  title="清除标签筛选"
+                  title={ui.clearLabel}
                   onClick={() => filter(q ? "all" : "inbox", "", q)}
                 >
                   <X />
@@ -357,22 +354,22 @@ export function MailboxView({
           ))}
           {busy ? (
             <p role="status" className="center">
-              加载中…
+              {ui.loading}
             </p>
           ) : page && !rows.length && !page.next ? (
             <div className="empty">
               <Inbox />
-              {q || label ? "未找到匹配的会话" : "这里还没有邮件"}
+              {q || label ? ui.noThreadMatch : ui.noMail}
               {(folder !== "inbox" || label || q) && (
                 <button className="outline" onClick={() => filter("inbox")}>
-                  返回收件箱
+                  {ui.backInbox}
                 </button>
               )}
             </div>
           ) : (
             page?.next && (
               <button className="more" onClick={() => older(page.next!)}>
-                加载更多
+                {ui.loadMore}
               </button>
             )
           )}
@@ -397,11 +394,11 @@ export function MailboxView({
       ) : (
         <div className="empty mail-placeholder">
           <MailOpen />
-          <h2>选择一封邮件</h2>
-          <p>查看会话、分派任务或审批回复</p>
+          <h2>{ui.pickMessage}</h2>
+          <p>{ui.pickMessageHint}</p>
           <div className="key-hints">
             <kbd>J</kbd>
-            <kbd>K</kbd> 切换会话 <kbd>/</kbd> 搜索
+            <kbd>K</kbd> {ui.switchThread} <kbd>/</kbd> {ui.search}
           </div>
         </div>
       )}

@@ -1,8 +1,9 @@
+import { sourceErrors } from "../i18n/domain";
+import { useCopy, type Copy } from "../i18n";
 import { Activity, Pause, Play, RefreshCw } from "lucide-react";
 import type { Agent } from "../../../packages/core/contracts";
-import { sourceErrors, type MailSource } from "../../../packages/core/sources";
+import { type MailSource } from "../../../packages/core/sources";
 import { taskAgents } from "../agent-access";
-import { stamp } from "../api";
 
 export function OwnerPicker({
   agents,
@@ -19,24 +20,25 @@ export function OwnerPicker({
   select: (id: string) => void;
   grant: () => void;
 }) {
+  const ui = useCopy();
   const options = taskAgents(agents, mailbox);
   const unavailable = owner && !options.some((a) => a.id === owner);
   return (
     <div className="source-assignment">
       <label>
-        默认负责人
+        {ui.defaultOwner}{" "}
         <select
           disabled={busy || (!owner && !options.length)}
           value={owner}
-          aria-label={mailbox + " 默认负责人"}
+          aria-label={ui.defaultOwner + " · " + mailbox}
           onChange={(e) => select(e.target.value)}
         >
           <option value="">
-            {options.length || owner ? "不自动分派" : "暂无可选 Agent"}
+            {options.length || owner ? ui.noAssignment : ui.noAgent}
           </option>
           {unavailable && (
             <option value={owner} disabled>
-              已失效，任务待认领
+              {ui.invalidAssignment}
             </option>
           )}
           {options.map((a) => (
@@ -48,7 +50,7 @@ export function OwnerPicker({
       </label>
       {!options.length && (
         <button className="grant-owner" onClick={grant}>
-          新建任务 Agent
+          {ui.newTaskAgent}
         </button>
       )}
     </div>
@@ -72,6 +74,7 @@ export function SourceControls({
   reconnect: () => void;
   disconnect: () => void;
 }) {
+  const ui = useCopy();
   const busyRow = busy || source.syncing;
   const restricted = (source.retryAfter ?? 0) > Date.now();
   return (
@@ -82,7 +85,7 @@ export function SourceControls({
           onClick={() => onAction("sync")}
         >
           <RefreshCw />
-          {source.error ? "重试" : source.more ? "继续同步" : "同步"}
+          {source.error ? ui.retry : source.more ? ui.continueSync : ui.sync}
         </button>
       )}
       {source.error !== "credentials" && (
@@ -93,62 +96,63 @@ export function SourceControls({
           {source.paused ? (
             <>
               <Play />
-              {source.synced ? "恢复" : "开始同步"}
+              {source.synced ? ui.resume : ui.startSync}
             </>
           ) : (
             <>
               <Pause />
-              暂停
+              {ui.pause}
             </>
           )}
         </button>
       )}
       <button disabled={busyRow} onClick={diagnose}>
-        <Activity /> 自检
+        <Activity /> {ui.check}
       </button>
       {source.error === "credentials" && (
         <button
           disabled={busyRow || !enabled || restricted}
           onClick={reconnect}
         >
-          重新授权
+          {ui.reconnect}
         </button>
       )}
       <button disabled={busyRow} className="danger" onClick={disconnect}>
-        断开
+        {ui.disconnect}
       </button>
     </div>
   );
 }
-export function sourceStatus(source: MailSource) {
-  if (source.syncing) return "正在同步…";
+export function sourceStatus(source: MailSource, ui: Copy) {
+  if (source.syncing) return ui.syncing;
   if (source.paused && source.error !== "credentials")
     return (
-      (source.synced ? "已暂停" : "已连接，尚未开始同步") +
+      (source.synced ? ui.paused : ui.notStarted) +
       (source.retryAfter
-        ? " · 服务商要求等待至 " + stamp(source.retryAfter)
+        ? " · " + ui.waitUntil(ui.stamp(source.retryAfter))
         : "")
     );
   if (source.error) {
-    const detail = sourceErrors[source.error];
+    const detail = ui[sourceErrors[source.error]];
     if (source.paused) return detail;
     return (
       detail +
-      (source.failures > 1 ? " · 连续失败 " + source.failures + " 次" : "") +
+      (source.failures > 1 ? " · " + ui.syncFailures(source.failures) : "") +
       (source.due > Date.now()
-        ? " · " + stamp(source.due) + " 后重试"
-        : " · 等待自动重试")
+        ? " · " + ui.retryAfter(ui.stamp(source.due))
+        : " · " + ui.waitingRetry)
     );
   }
-  if (source.more) return "还有邮件待同步，可继续同步或等待下一轮";
-  return source.synced ? "上次同步 " + stamp(source.synced) : "等待首次同步";
+  if (source.more) return ui.remaining;
+  return source.synced ? ui.lastSync(ui.stamp(source.synced)) : ui.awaitingSync;
 }
 
 export function SourceStatus({ source }: { source: MailSource }) {
+  const ui = useCopy();
   return (
     <small className="sync-status" role="status" data-error={!!source.error}>
-      {sourceStatus(source)} · 已导入 {source.imported} 封
-      {source.skipped > 0 && " · 已跳过 " + source.skipped + " 封超限邮件"}
+      {sourceStatus(source, ui)} · {ui.imported(source.imported)}
+      {source.skipped > 0 && " · " + ui.oversized(source.skipped)}
     </small>
   );
 }

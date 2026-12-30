@@ -1,3 +1,4 @@
+import { useCopy, useFeedback, LanguageProvider } from "./i18n";
 import "./style.css";
 import { SignIn, lastBox } from "./login";
 import { pages, WorkspaceNav, type Page } from "./workspace-nav";
@@ -8,7 +9,7 @@ import "./navigation.css";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft, Bot, KeyRound, Plus, RefreshCw } from "lucide-react";
-import { ConsoleApi, describe, stamp } from "./api";
+import { ConsoleApi, describe } from "./api";
 import { Connect, Modal, NewItem } from "./forms";
 import { TaskCenter } from "./tasks";
 import { AutomationCenter } from "./automation/center";
@@ -24,13 +25,14 @@ function Agents({
   agents: Agent[];
   revoke: (a: Agent) => void;
 }) {
+  const ui = useCopy();
   return (
     <div className="panel">
       {agents.map((a) => {
         const inactive = a.revoked
-          ? "已撤销"
+          ? ui.revoked
           : a.expires <= Date.now()
-            ? "已过期"
+            ? ui.expired
             : "";
         return (
           <div key={a.id} className="record agent">
@@ -42,31 +44,31 @@ function Agents({
                 <b>{a.name}</b>
                 <small>
                   {a.mailboxes.join(" · ")}
-                  {a.tasks && " · 任务协作"}
+                  {a.tasks && " · " + ui.taskAccess}
                   {a.outbound === "reply"
-                    ? " · 可拟回复"
+                    ? " · " + ui.canReply
                     : a.outbound === "compose"
-                      ? " · 可拟新邮件和回复"
+                      ? " · " + ui.canCompose
                       : ""}
                 </small>
               </span>
             </span>
             <span className="count">
               {a.attachments
-                ? "正文和附件"
+                ? ui.canReadFiles
                 : a.scope === "headers"
-                  ? "仅邮件头"
-                  : "可读正文"}
+                  ? ui.headersOnly
+                  : ui.canReadBody}
             </span>
-            <time title={new Date(a.expires).toLocaleString()}>
-              {inactive || stamp(a.expires) + " 到期"}
+            <time title={ui.dateTime(a.expires)}>
+              {inactive || ui.expires(ui.dateTime(a.expires))}
             </time>
             <button
               className="danger"
               disabled={!!inactive}
               onClick={() => revoke(a)}
             >
-              撤销
+              {ui.revoke}
             </button>
           </div>
         );
@@ -75,12 +77,13 @@ function Agents({
   );
 }
 function Events({ events, agents }: { events: Entry[]; agents: Agent[] }) {
+  const ui = useCopy();
   const names = new Map(agents.map((a) => [a.id, a.name]));
   return (
     <div className="panel">
       {events.map((e, i) => (
         <div className="record event" key={i}>
-          <time>{stamp(e.at)}</time>
+          <time>{ui.stamp(e.at)}</time>
           <strong title={e.actor}>{names.get(e.actor) ?? e.actor}</strong>
           <code>{e.action}</code>
           <span title={e.target ?? undefined}>
@@ -92,6 +95,7 @@ function Events({ events, agents }: { events: Entry[]; agents: Agent[] }) {
   );
 }
 function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
+  const ui = useCopy();
   const [tab, change] = useState<Page>("boxes");
   const [manage, settings] = useState(false);
   const [target, focus] = useState<MailTarget>();
@@ -112,7 +116,11 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
       if (
         e.key === "Escape" &&
         !e.isComposing &&
-        !(e.target instanceof HTMLInputElement) &&
+        !(
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLSelectElement ||
+          e.target instanceof HTMLTextAreaElement
+        ) &&
         target &&
         !document.querySelector("dialog[open], .filter-popup")
       )
@@ -153,7 +161,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   const [tick, refresh] = useState(0);
   const [queueTick, refreshQueue] = useState(0);
   const [modal, show] = useState<"boxes" | "agents" | Agent>();
-  const [error, fail] = useState("");
+  const [error, fail] = useFeedback();
   const reload = useCallback(() => refresh((t) => t + 1), []);
   useEffect(() => {
     let active = true;
@@ -252,18 +260,20 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
               <header className="title">
                 {tab === "boxes" && manage && (
                   <button
-                    aria-label="返回邮件"
+                    aria-label={ui.backToMail}
                     className="back-mail"
                     onClick={() => settings(false)}
                   >
                     <ArrowLeft />
-                    <span>返回邮件</span>
+                    <span>{ui.backToMail}</span>
                   </button>
                 )}
-                <h1>{tab === "boxes" ? "邮箱管理" : pages[tab].label}</h1>
+                <h1>
+                  {tab === "boxes" ? ui.mailboxSettings : ui[pages[tab].label]}
+                </h1>
                 {tab !== "connect" && (
                   <button
-                    title="刷新"
+                    title={ui.refresh}
                     onClick={
                       tab === "outbox"
                         ? () => refreshQueue((t) => t + 1)
@@ -276,7 +286,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                 {(tab === "boxes" || tab === "agents") && (
                   <button className="primary" onClick={() => show(create)}>
                     <Plus />
-                    新建{create === "boxes" ? "邮箱" : " Agent"}
+                    {create === "boxes" ? ui.newMailbox : ui.newAgent}
                   </button>
                 )}
               </header>
@@ -288,7 +298,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                   <Connect />
                 </div>
               ) : !data ? (
-                !error && "正在连接…"
+                !error && ui.connecting
               ) : tab === "automation" ? (
                 <AutomationCenter
                   key={active?.address}
@@ -329,11 +339,9 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
               ) : counts[tab] === 0 ? (
                 <div className="panel empty">
                   <KeyRound />
-                  <h2>{tab === "agents" ? "还没有 Agent" : "暂无访问记录"}</h2>
+                  <h2>{tab === "agents" ? ui.noAgents : ui.noActivity}</h2>
                   <p>
-                    {tab === "agents"
-                      ? "每个 Agent 使用独立密钥，只能访问获准的邮箱。"
-                      : "最近 100 条操作将在这里显示。"}
+                    {tab === "agents" ? ui.agentAccessHint : ui.activityHint}
                   </p>
                 </div>
               ) : tab === "agents" ? (
@@ -352,7 +360,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                 target={linked}
                 options={[]}
                 back={leaveThread}
-                origin={pages[tab].label}
+                origin={ui[pages[tab].label]}
                 refresh={() => {
                   if (tab === "outbox") refreshQueue((n) => n + 1);
                   else reload();
@@ -374,12 +382,9 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
         />
       )}
       {typeof modal === "object" && (
-        <Modal title="撤销访问权限" close={dismiss}>
+        <Modal title={ui.revokeAccess} close={dismiss}>
           <div className="stack">
-            <p>
-              撤销后，{modal.name} 的密钥将无法再访问邮箱。该 Agent
-              的待审邮件也会失效，未完成的任务将回到待认领列表。
-            </p>
+            <p>{ui.revokeWarning(modal.name)}</p>
             <button
               className="primary danger"
               onClick={async () => {
@@ -392,7 +397,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
                 dismiss();
               }}
             >
-              确认撤销
+              {ui.confirmRevoke}
             </button>
           </div>
         </Modal>
@@ -401,5 +406,7 @@ function Console({ api, exit }: { api: ConsoleApi; exit: () => void }) {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  <SignIn>{(api, exit) => <Console api={api} exit={exit} />}</SignIn>,
+  <LanguageProvider>
+    <SignIn>{(api, exit) => <Console api={api} exit={exit} />}</SignIn>
+  </LanguageProvider>,
 );

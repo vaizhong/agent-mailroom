@@ -2,17 +2,21 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vaizhong/agent-mailroom)
 
-[English](README.en.md) · [V2.4 多邮箱聚合](docs/sources.md) · [V2.3 智能自动化](docs/automation.md) · [接入参考](docs/integration.md) · [部署与维护](docs/deployment.md) · [Apache-2.0](LICENSE)
+[English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [V2.4 多邮箱聚合](docs/sources.md) · [V2.3 智能自动化](docs/automation.md) · [接入参考](docs/integration.md) · [部署与维护](docs/deployment.md) · [Apache-2.0](LICENSE)
 
 **为 AI Agent 和人工审批人共用的自托管邮箱。** 客户发来邮件，Agent 按授权范围检索会话、认领任务并拟稿。你在同一个会话里核对收件人和正文，批准发送或退回修改。
 
-[快速体验](#快速体验) · [部署到 Cloudflare](#一键部署) · [接入 MCP](docs/integration.md) · [从旧版升级](#升级到-v24)
+[产品官网](https://agent-mailroom-site.goodyueding.workers.dev/zh-CN.html) · [快速体验](#快速体验) · [部署到 Cloudflare](#一键部署) · [接入 MCP](docs/integration.md) · [从旧版升级](#升级到-v25)
+
+## V2.5 多语言工作台
+
+控制台和产品官网支持简体中文、English、日本語 和 Español。首次打开会匹配浏览器语言。可在登录页、侧边栏或手机的 **更多** 中切换，偏好保存在当前浏览器。切换语言只改变界面和日期等显示格式，邮件原文、标签、规则与 Agent 名称保持不变。桌面可收起侧边栏，也可切换到紧凑列表。
 
 ## V2.4 多邮箱聚合
 
 在同一个收件箱管理 Gmail、Outlook、QQ 邮箱、网易 163 和自有域名邮箱。按邮箱指定默认负责人，或让自动化规则把特定来信交给其他 Agent。管理员可跨邮箱搜索，Agent 只访问单独授权的地址。
 
-![订单 1056 在财务邮箱与售后邮箱交给不同 Agent](docs/screenshots/unified.png)
+![统一收件箱显示邮件来源、当前负责人和转交操作](apps/site/assets/screens/zh-CN/mailbox.png)
 
 运行 `node setup.mjs demo:unified`，打开[本地演示](http://127.0.0.1:8804/)，用 `.mailroom/preview-v24/admin-token` 登录。搜索 `1056` 查看两条独立会话。打开变更送货时间的来信，在正文下方点 **转交**，选择物流助手。
 
@@ -59,7 +63,9 @@ node setup.mjs demo
 
 自有域名可以通过 Cloudflare Email Routing 把指定地址的邮件交给 Worker，D1 保存邮件头、纯文本和 Markdown。这种收件方式无需 Gmail 或模型服务密钥。真实发信默认关闭，可单独配置 [Resend、发信地址白名单和审批流程](docs/outbound.md)。服务商接受请求后仍需核实最终投递。
 
-## 升级到 V2.4
+## 升级到 V2.5
+
+从 V2.4.0 升至 V2.5.0 可直接构建并发布新版 Worker 与静态资源。保留现有密钥、D1 绑定和每分钟的定时任务，没有新增数据库迁移。[官网独立部署](apps/site/README.md#部署到-cloudflare-workers)
 
 备份目标 D1，在副本验证迁移后，按[原部署方式](docs/deployment.md)更新。V2.3 依次应用 `0008_sources.sql` 和 `0009_source_health.sql`，已使用 V2.4 预览版的实例只需应用 0009。V2.0、V2.1、V2.2 分别从 0004、0005、0007 顺序升级至 0009。请合并新版每分钟触发的 Cron 配置。原邮件、任务和授权保留。升级不会自动接入新账号，预览版已有连接按保存的进度继续同步。
 
@@ -121,7 +127,7 @@ node setup.mjs deploy
 
 ## 能力与边界
 
-| 能力 | V2.4.0 |
+| 能力 | V2.5.0 |
 | --- | --- |
 | 聚合 | Gmail、Outlook、QQ 邮箱、网易 163 只读接入。统一搜索、筛选、按地址分派 |
 | 会话 | 按邮箱整理收发记录、标签、星标、未读与归档，关联任务和审批 |
@@ -146,4 +152,4 @@ npm run build
 node --test tests/sources-cloud.test.mjs tests/sources-imap.test.mjs tests/sources-migration.test.mjs tests/unified.test.mjs
 ```
 
-`apps/worker` 处理收信和授权，`apps/web` 是中文控制台，`packages/core` 放邮件解析与数据契约，`packages/mcp`、`packages/sdk`、`packages/cli` 提供接入层。数据库迁移放在 `migrations`。修改收信或授权时可定向运行 `node --test tests/agent.test.mjs`。CI 执行 `npm test` 和部署预演。
+`apps/worker` 处理收信和授权，`apps/web` 是多语言控制台，`apps/i18n` 管理语言偏好，`apps/site` 是[独立产品官网](apps/site/README.md)，`packages/core` 放邮件解析与数据契约，`packages/mcp`、`packages/sdk`、`packages/cli` 提供接入层。数据库迁移放在 `migrations`。修改收信或授权时可定向运行 `node --test tests/agent.test.mjs`。修改语言或官网文案时运行 `node --test tests/i18n.test.mjs`。CI 执行 `npm test` 和部署预演。

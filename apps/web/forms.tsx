@@ -1,3 +1,4 @@
+import { useCopy, useFeedback } from "./i18n";
 import {
   useEffect,
   useRef,
@@ -20,6 +21,7 @@ export function Modal({
   children: ReactNode;
   busy?: boolean;
 }) {
+  const ui = useCopy();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -35,7 +37,7 @@ export function Modal({
     >
       <header>
         <h2>{title}</h2>
-        <button disabled={busy} aria-label="关闭" onClick={close}>
+        <button disabled={busy} aria-label={ui.close} onClick={close}>
           <X />
         </button>
       </header>
@@ -45,7 +47,8 @@ export function Modal({
 }
 
 export function CopyValue({ value, label }: { value: string; label: string }) {
-  const [state, set] = useState(label);
+  const ui = useCopy();
+  const [state, set] = useState<"copied" | "copyManually">();
   return (
     <button
       type="button"
@@ -53,19 +56,20 @@ export function CopyValue({ value, label }: { value: string; label: string }) {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
-          set("已复制");
+          set("copied");
         } catch {
-          set("请手动复制");
+          set("copyManually");
         }
       }}
     >
-      {state === "已复制" ? <Check /> : <Copy />}
-      {state}
+      {state === "copied" ? <Check /> : <Copy />}
+      {state ? ui[state] : label}
     </button>
   );
 }
 
 export function Connect({ secret }: { secret?: string }) {
+  const ui = useCopy();
   const config = JSON.stringify(
     {
       mcpServers: {
@@ -83,50 +87,35 @@ export function Connect({ secret }: { secret?: string }) {
     <div className="stack">
       {secret && (
         <>
-          <p className="notice">
-            密钥只显示一次，请立即保存。关闭此窗口后无法再次查看。
-          </p>
+          <p className="notice">{ui.secretWarning}</p>
           <code className="key">{secret}</code>
-          <CopyValue value={secret} label="复制密钥" />
+          <CopyValue value={secret} label={ui.copyKey} />
         </>
       )}
-      <h3>连接 MCP 客户端</h3>
+      <h3>{ui.connectMcp}</h3>
       <p>
-        在运行 Agent 的电脑上进入项目目录，执行{" "}
-        <code>node setup.mjs connect</code>，按提示输入下方地址和 Agent
-        密钥。将生成的配置复制到 MCP 客户端。
+        {ui.connectCommand} <code>node setup.mjs connect</code>
+        <br />
+        {ui.connectNext}
       </p>
       <code className="key">{location.origin}</code>
       <details>
-        <summary>如何让 Agent 写邮件？</summary>
-        <p>
-          新建 Agent 时选择正文读取权限并开启拟稿。用 message_reply 回复或用
-          message_compose
-          新建邮件。管理员在「发信审批」中核对全文，批准或退回。演示模式仅模拟发送。
-        </p>
+        <summary>{ui.draftGuide}</summary>
+        <p>{ui.draftGuideText}</p>
       </details>
       <details>
-        <summary>如何让多个 Agent 协作？</summary>
-        <p>
-          给每个 Agent 单独开启任务协作。在任务中心按邮箱开启自动分类。通过
-          task_list 查找待办，task_claim 认领后再处理。需要交接时用 task_release
-          写下备注。
-        </p>
+        <summary>{ui.teamGuide}</summary>
+        <p>{ui.teamGuideText}</p>
       </details>
       <details>
-        <summary>如何自动分派和跟进？</summary>
-        <p>
-          打开「智能自动化」，为一个邮箱设置来信条件、首位负责人和下一步。 Agent
-          用 task_list 的 mine 查看分派给自己的任务，用 reminded
-          查看需跟进的任务。 预设完成交接时，task_complete
-          会将任务转给下一位，请核对返回的负责人。
-        </p>
+        <summary>{ui.flowGuide}</summary>
+        <p>{ui.flowGuideText}</p>
       </details>
       <details>
-        <summary>手动配置模板</summary>
-        <p>将路径改为本机绝对路径，通过客户端密钥存储注入 Agent 密钥。</p>
+        <summary>{ui.manualConfig}</summary>
+        <p>{ui.manualHint}</p>
         <pre>{config}</pre>
-        <CopyValue value={config} label="复制配置模板" />
+        <CopyValue value={config} label={ui.copyConfig} />
       </details>
     </div>
   );
@@ -145,8 +134,9 @@ export function NewItem({
   done: () => void;
   close: () => void;
 }) {
+  const ui = useCopy();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useFeedback();
   const agent = kind !== "boxes";
   const taskAgent = kind === "taskAgent";
   const [canWrite, allowWrite] = useState(taskAgent);
@@ -185,12 +175,12 @@ export function NewItem({
     <Modal
       title={
         secret
-          ? "保存 Agent 密钥"
+          ? ui.saveAgentKey
           : taskAgent
-            ? "新建任务 Agent"
+            ? ui.newTaskAgent
             : agent
-              ? "新建 Agent"
-              : "新建邮箱"
+              ? ui.newAgent
+              : ui.newMailbox
       }
       close={close}
     >
@@ -201,17 +191,17 @@ export function NewItem({
           {agent ? (
             <>
               <label>
-                Agent 名称
+                {ui.agentName}{" "}
                 <input
                   name="name"
                   autoFocus
                   required
                   maxLength={60}
-                  placeholder="例如 客服助手"
+                  placeholder={ui.agentExample}
                 />
               </label>
               <fieldset>
-                <legend>授权邮箱</legend>
+                <legend>{ui.agentMailboxes}</legend>
                 {boxes.map((b) => (
                   <label key={b.address} className="check">
                     <input
@@ -226,40 +216,40 @@ export function NewItem({
               </fieldset>
               <div className="duo">
                 <label>
-                  读取权限
+                  {ui.readAccess}{" "}
                   <select
                     name="scope"
                     defaultValue={taskAgent ? "read" : "headers"}
                     onChange={(e) => allowWrite(e.target.value !== "headers")}
                   >
-                    <option value="headers">仅邮件头</option>
-                    <option value="read">邮件头和正文</option>
-                    <option value="files">正文和附件</option>
+                    <option value="headers">{ui.headersOnly}</option>
+                    <option value="read">{ui.headersBody}</option>
+                    <option value="files">{ui.canReadFiles}</option>
                   </select>
                 </label>
                 <label>
-                  有效期
+                  {ui.validFor}{" "}
                   <select name="days">
                     {[7, 30, 90, 365].map((n) => (
                       <option key={n} value={n}>
-                        {n} 天
+                        {ui.days(n)}
                       </option>
                     ))}
                   </select>
                 </label>
               </div>
               <label>
-                发信权限
+                {ui.draftAccess}{" "}
                 <select
                   key={String(canWrite)}
                   name="outbound"
                   disabled={!canWrite}
                 >
                   <option value="none">
-                    {canWrite ? "关闭" : "仅邮件头无法拟稿"}
+                    {canWrite ? ui.off : ui.needsBody}
                   </option>
-                  <option value="reply">仅提交回复</option>
-                  <option value="compose">提交新邮件和回复</option>
+                  <option value="reply">{ui.replyOnly}</option>
+                  <option value="compose">{ui.composeAndReply}</option>
                 </select>
               </label>
               <label className="check">
@@ -270,14 +260,15 @@ export function NewItem({
                   defaultChecked={taskAgent && canWrite}
                   disabled={!canWrite}
                 />
-                允许认领、交接和完成任务{!canWrite && "（需读取正文）"}
+                {ui.taskPermission}
+                {!canWrite && ui.requiresRead}
               </label>
-              <p>Agent 拟稿仍需逐封审批。最多授权 32 个邮箱。</p>
+              <p>{ui.approvalHint}</p>
             </>
           ) : (
             <>
               <label>
-                邮箱地址
+                {ui.emailAddress}{" "}
                 <input
                   name="address"
                   type="email"
@@ -287,13 +278,14 @@ export function NewItem({
                 />
               </label>
               <label>
-                显示名称
-                <input name="label" maxLength={60} placeholder="客户支持" />
+                {ui.displayName}{" "}
+                <input
+                  name="label"
+                  maxLength={60}
+                  placeholder={ui.supportExample}
+                />
               </label>
-              <p>
-                创建后可在「管理邮箱」接入同名的已有账号。自有域名邮箱也可通过
-                Cloudflare Email Routing 接收来信。
-              </p>
+              <p>{ui.newMailboxHelp}</p>
             </>
           )}
           {error && <p role="alert">{error}</p>}
@@ -301,10 +293,10 @@ export function NewItem({
             {agent ? (
               <>
                 <KeyRound />
-                创建并生成密钥
+                {ui.generateKey}
               </>
             ) : (
-              "创建邮箱"
+              ui.createMailbox
             )}
           </button>
         </form>

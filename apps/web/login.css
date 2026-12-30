@@ -1,0 +1,200 @@
+.login {
+  --edge: clamp(22px, 4.6vw, 84px);
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: clamp(20px, 4vh, 40px) var(--edge);
+  background: #fff;
+  overflow: clip;
+}
+.login::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, white 0%, white 23%, #ffffffed 33%, #fff0 70%),
+    url("/assets/sky.webp") center / cover no-repeat;
+  z-index: -2;
+}
+.login-flight {
+  position: absolute;
+  width: min(55vw, 92vh);
+  height: auto;
+  right: 1.5%;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: visible;
+  z-index: -1;
+}
+.login-trail {
+  fill: none;
+  stroke: white;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 9;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-plane {
+    animation: drift 10s ease-in-out infinite alternate;
+    transform-origin: center;
+  }
+  @keyframes drift {
+    to {
+      transform: translate(-4px, -14px) rotate(-1.6deg);
+    }
+  }
+}
+.login header {
+  justify-content: space-between;
+}
+.login header .brand {
+  font-size: 20px;
+}
+.login .language-picker {
+  flex: none;
+  background: #ffffffb8;
+  border: 1px solid #ffffff8a;
+}
+.login-form {
+  width: min(100%, 392px);
+  margin: auto 0 auto clamp(0px, 5vw, 104px);
+  padding-block: 54px 12vh;
+  min-width: 0;
+}
+.login-intro {
+  margin-bottom: 12px;
+}
+.login-intro h1 {
+  font-size: clamp(29px, 2.7vw, 41px);
+  font-weight: 670;
+  letter-spacing: -0.045em;
+  color: #172331;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.login-intro p {
+  font-size: 15px;
+  margin-top: 14px;
+  max-width: 38ch;
+  line-height: 1.7;
+  color: #596575;
+  text-wrap: pretty;
+}
+.login-form [role="alert"] {
+  padding: 0;
+}
+.login-form input[type="text"],
+.login-form input[type="password"],
+.login-form .primary {
+  min-height: 49px;
+  padding-inline: 15px;
+  border-radius: 11px;
+}
+.login-form input[type="text"],
+.login-form input[type="password"] {
+  padding-right: 49px;
+}
+.login-form input:focus-visible {
+  border-color: #8296a8;
+  outline: 3px solid #90b5d023;
+  outline-offset: 0;
+}
+.login-form .primary {
+  gap: 14px;
+  font-size: 15px;
+  background: #162536;
+}
+.login-form .primary:hover {
+  background: #2b4057;
+}
+.login-form details summary {
+  font-weight: 520;
+}
+.login-form details summary:hover {
+  color: var(--ink);
+}
+.login-form details p {
+  line-height: 1.8;
+}
+.login-token {
+  position: relative;
+  margin-top: -10px;
+}
+.login-token button {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  bottom: 4px;
+  color: var(--muted);
+}
+.login .check {
+  font-weight: 450;
+  padding: 0;
+}
+.login[role="status"] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+@media (max-width: 1020px) {
+  .login-form {
+    margin-inline: 2vw 0;
+    width: min(43vw, 374px);
+  }
+  .login-flight {
+    width: 51vw;
+    right: 0;
+  }
+}
+@media (max-width: 760px) {
+  .login {
+    --edge: clamp(18px, 6vw, 38px);
+  }
+  .login header .brand {
+    font-size: 17px;
+    gap: 7px;
+  }
+  .login header .brand-plane {
+    width: 26px;
+  }
+  .login-form {
+    width: min(100%, 388px);
+    margin: auto;
+    padding: 50px 0 clamp(64px, 17vh, 206px);
+  }
+  .login::before {
+    background:
+      linear-gradient(white 30%, #fff 48%, #ffffff92 66%, #ffffff00 85%),
+      url("/assets/sky.webp") 60% bottom / auto 66% no-repeat;
+  }
+  .login .language-picker {
+    border-color: var(--line);
+  }
+  .login-flight {
+    width: min(47vw, 26vh);
+    top: auto;
+    bottom: -1%;
+    right: 4%;
+    transform: none;
+  }
+}
+@media (max-width: 370px) {
+  .login header .brand {
+    font-size: 15px;
+  }
+  .login .language-picker {
+    font-size: 12px;
+    padding-inline: 8px;
+    gap: 5px;
+  }
+}
+@media (max-height: 580px) {
+  .login-form {
+    padding-block: 24px;
+  }
+  .login-flight {
+    display: none;
+  }
+}
